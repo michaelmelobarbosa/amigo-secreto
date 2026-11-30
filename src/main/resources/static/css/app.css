@@ -54,9 +54,9 @@
         /* Tipografia e cores de texto */
         --text: #1e293b;
         --text-strong: #0f172a;
-        --muted: #475569;
-        --muted-soft: #64748b;
-        --placeholder: #94a3b8;
+        --muted: #334155;
+        --muted-soft: #475569;
+        --placeholder: #64748b;
 
         /* Marca Primária — Esmeralda calibrada p/ contraste WCAG AA (>= 4.5:1) */
         --primary: #047857;
@@ -1334,7 +1334,7 @@
         display: grid;
         grid-template-columns: 1.08fr 0.92fr;
         gap: clamp(1.5rem, 4vw, 3rem);
-        align-items: start;
+        align-items: stretch;
     }
 
     .hero-split > * {
@@ -1349,6 +1349,12 @@
         .hero-form-card {
             order: -1;
         }
+    }
+
+    .hero-pitch {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
     }
 
     .hero-pitch h1 {
@@ -1367,6 +1373,8 @@
     .feature-bento-list {
         display: grid;
         gap: 0.75rem;
+        width: 100%;
+        flex: 1;
     }
 
     .feature-tile {
@@ -1409,8 +1417,29 @@
     }
 
     .hero-form-card {
+        display: flex;
+        flex-direction: column;
         margin-bottom: 0;
+        padding: clamp(1.35rem, 3vw, 1.9rem);
         box-shadow: var(--shadow-md);
+    }
+
+    .hero-form-card form {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+    }
+
+    .hero-form-card .card-header-stack {
+        margin-bottom: 1.45rem;
+    }
+
+    .hero-form-card .field {
+        margin-bottom: 1.2rem;
+    }
+
+    .hero-form-card form > button[type="submit"] {
+        margin-top: auto;
     }
 
     /* Join Ticket */
