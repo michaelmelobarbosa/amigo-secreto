@@ -7,7 +7,7 @@ Guia para trabalhar no código do Amigo Secreto: setup, arquitetura, convençõe
 | Item | Versão / escolha |
 | --- | --- |
 | Linguagem | Java 25 |
-| Framework | Spring Boot 4.1.2 (webmvc, data-jpa, validation, thymeleaf, actuator) |
+| Framework | Spring Boot 4.1.2 (webmvc, data-jpa, validation, thymeleaf, actuator; na Fase 3 planejada inclui `spring-boot-starter-security` — ver [SPEC.md §16](SPEC.md#16-fase-3--conta-de-organizador-e-dashboard-multi-evento-planejada)) |
 | Banco | PostgreSQL 17 em dev/prod; H2 em memória nos testes |
 | Migrações | Flyway desde a V1; `ddl-auto=validate` |
 | Frontend | Thymeleaf + CSS próprio; sem SPA, sem Node no runtime |
@@ -56,6 +56,8 @@ br.com.michael.amigosecreto
 ├── email/          porta EmailSender, adaptador Brevo, conteúdo
 └── common/         tokens, links, CSRF, headers, rate limit, erros, config
 ```
+
+> **Fase 3 (planejada, [SPEC.md §16](SPEC.md#16-fase-3--conta-de-organizador-e-dashboard-multi-evento-planejada)):** adicionará o pacote `account/` (contas de organizador, tokens de verificação/reset, dashboard multi-evento e painel `/app/events/{id}`) e `common/security/` (configuração do Spring Security).
 
 A direção é sempre **controller → service → repository**. Entidade JPA nunca é modelo de tela; as views usam `record`s/projeções.
 
