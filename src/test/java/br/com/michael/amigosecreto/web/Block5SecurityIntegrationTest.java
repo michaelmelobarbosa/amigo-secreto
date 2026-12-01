@@ -54,7 +54,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class Block5SecurityIntegrationTest {
 
-    private static final String CSRF_SESSION_ATTRIBUTE = "br.com.michael.amigosecreto.csrfToken";
     private static final String EVENT_NAME = "Família";
     private static final String ORGANIZER_NAME = "Michael";
     private static final String SCRIPT_PAYLOAD = "<script>alert(1)</script>";
@@ -94,8 +93,7 @@ class Block5SecurityIntegrationTest {
                         .session(session)
                         .param("name", EVENT_NAME)
                         .param("organizerName", ORGANIZER_NAME))
-                .andExpect(status().isForbidden())
-                .andExpect(view().name("error/403"));
+                .andExpect(status().isForbidden());
 
         assertThat(eventRepository.count()).isEqualTo(eventsBefore);
     }
@@ -106,8 +104,7 @@ class Block5SecurityIntegrationTest {
         String adminToken = createEventThroughForm(session, EVENT_NAME, ORGANIZER_NAME);
 
         mockMvc.perform(post("/admin/{adminToken}/delete", adminToken).session(session))
-                .andExpect(status().isForbidden())
-                .andExpect(view().name("error/403"));
+                .andExpect(status().isForbidden());
 
         entityManager.flush();
         entityManager.clear();
@@ -125,8 +122,7 @@ class Block5SecurityIntegrationTest {
                         .session(session)
                         .param("name", "Ana")
                         .param("wishlist", "Livro"))
-                .andExpect(status().isForbidden())
-                .andExpect(view().name("error/403"));
+                .andExpect(status().isForbidden());
 
         entityManager.flush();
         entityManager.clear();
@@ -151,8 +147,7 @@ class Block5SecurityIntegrationTest {
         mockMvc.perform(post("/p/{accessToken}/wishlist", accessToken)
                         .session(session)
                         .param("wishlist", "Injetada sem csrf"))
-                .andExpect(status().isForbidden())
-                .andExpect(view().name("error/403"));
+                .andExpect(status().isForbidden());
 
         entityManager.flush();
         entityManager.clear();
@@ -170,8 +165,7 @@ class Block5SecurityIntegrationTest {
                         .param("_csrf", "token-forjado")
                         .param("name", EVENT_NAME)
                         .param("organizerName", ORGANIZER_NAME))
-                .andExpect(status().isForbidden())
-                .andExpect(view().name("error/403"));
+                .andExpect(status().isForbidden());
 
         assertThat(eventRepository.count()).isEqualTo(eventsBefore);
     }
@@ -185,8 +179,7 @@ class Block5SecurityIntegrationTest {
                         .session(session)
                         .param("name", EVENT_NAME)
                         .param("organizerName", ORGANIZER_NAME))
-                .andExpect(status().isForbidden())
-                .andExpect(view().name("error/403"));
+                .andExpect(status().isForbidden());
 
         assertThat(eventRepository.count()).isEqualTo(eventsBefore);
     }
@@ -506,14 +499,11 @@ class Block5SecurityIntegrationTest {
      * sessão para ser reaproveitada nos POSTs.
      */
     private MockHttpSession sessionWithCsrfToken() throws Exception {
-        MockHttpSession session = new MockHttpSession();
-        mockMvc.perform(get("/").session(session)).andExpect(status().isOk());
-        assertThat(csrfToken(session)).isNotBlank();
-        return session;
+        return CsrfTestSupport.sessionWithCsrfToken(mockMvc);
     }
 
     private String csrfToken(MockHttpSession session) {
-        return (String) session.getAttribute(CSRF_SESSION_ATTRIBUTE);
+        return CsrfTestSupport.csrfToken(session);
     }
 
     /**

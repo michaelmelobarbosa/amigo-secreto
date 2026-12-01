@@ -59,7 +59,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class Block4WebIntegrationTest {
 
-    private static final String CSRF_SESSION_ATTRIBUTE = "br.com.michael.amigosecreto.csrfToken";
     private static final String EVENT_NAME = "Família";
     private static final String ORGANIZER_NAME = "Michael";
 
@@ -369,8 +368,7 @@ class Block4WebIntegrationTest {
         addParticipant(session, event, "Bruno");
 
         mockMvc.perform(post("/admin/{adminToken}/draw", event.getAdminToken()).session(session))
-                .andExpect(status().isForbidden())
-                .andExpect(view().name("error/403"));
+                .andExpect(status().isForbidden());
 
         String adminToken = event.getAdminToken();
         entityManager.flush();
@@ -386,14 +384,11 @@ class Block4WebIntegrationTest {
      * sessão para ser reaproveitada nos POSTs.
      */
     private MockHttpSession sessionWithCsrfToken() throws Exception {
-        MockHttpSession session = new MockHttpSession();
-        mockMvc.perform(get("/").session(session)).andExpect(status().isOk());
-        assertThat(csrfToken(session)).isNotBlank();
-        return session;
+        return CsrfTestSupport.sessionWithCsrfToken(mockMvc);
     }
 
     private String csrfToken(MockHttpSession session) {
-        return (String) session.getAttribute(CSRF_SESSION_ATTRIBUTE);
+        return CsrfTestSupport.csrfToken(session);
     }
 
     /**

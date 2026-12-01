@@ -15,11 +15,6 @@ public class GlobalExceptionHandler {
         return errorView("error/404", HttpStatus.NOT_FOUND);
     }
 
-    @ExceptionHandler(CsrfTokenException.class)
-    public ModelAndView handleCsrfFailure() {
-        return errorView("error/403", HttpStatus.FORBIDDEN);
-    }
-
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ModelAndView handleDataIntegrityViolation() {
         return errorView("error/500", HttpStatus.INTERNAL_SERVER_ERROR);

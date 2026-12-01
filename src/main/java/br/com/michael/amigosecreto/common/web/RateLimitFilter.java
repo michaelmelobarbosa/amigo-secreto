@@ -39,14 +39,15 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final Pattern JOIN_PATH = Pattern.compile("^/join/[^/]+$");
-    private static final Pattern DRAW_PATH = Pattern.compile("^/admin/[^/]+/(?:draw|redraw)$");
+    private static final Pattern DRAW_PATH =
+            Pattern.compile("^/(?:admin|app/events)/[^/]+/(?:draw|redraw)$");
     private static final Pattern EMAIL_LINKS_PATH = Pattern.compile("^/admin/[^/]+/links/email$");
     private static final Pattern EMAIL_RESEND_PATH =
-            Pattern.compile("^/admin/[^/]+/participants/[^/]+/email/resend$");
+            Pattern.compile("^/(?:admin|app/events)/[^/]+/participants/[^/]+/email/resend$");
     private static final Pattern ADMIN_PARTICIPANT_ADD_PATH =
-            Pattern.compile("^/admin/[^/]+/participants$");
+            Pattern.compile("^/(?:admin|app/events)/[^/]+/participants$");
     private static final Pattern ADMIN_EXCLUSION_CREATE_PATH =
-            Pattern.compile("^/admin/[^/]+/exclusions$");
+            Pattern.compile("^/(?:admin|app/events)/[^/]+/exclusions$");
     private static final Pattern WISHLIST_PATH = Pattern.compile("^/p/[^/]+/wishlist$");
 
     private static final String TOO_MANY_REQUESTS_BODY = """
@@ -159,6 +160,18 @@ public class RateLimitFilter extends OncePerRequestFilter {
         if (ADMIN_PARTICIPANT_ADD_PATH.matcher(path).matches()
                 || ADMIN_EXCLUSION_CREATE_PATH.matcher(path).matches()) {
             return Category.ADMIN_WRITE;
+        }
+        if ("/register".equals(path)) {
+            return Category.AUTH_REGISTER;
+        }
+        if ("/verify-email/resend".equals(path)) {
+            return Category.AUTH_VERIFY_RESEND;
+        }
+        if ("/forgot-password".equals(path)) {
+            return Category.AUTH_PASSWORD_RESET;
+        }
+        if ("/login".equals(path)) {
+            return Category.AUTH_LOGIN;
         }
         if (WISHLIST_PATH.matcher(path).matches()) {
             return Category.WISHLIST;
@@ -280,7 +293,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
         EMAIL_LINKS,
         EMAIL_RESEND,
         ADMIN_WRITE,
-        WISHLIST;
+        WISHLIST,
+        AUTH_REGISTER,
+        AUTH_VERIFY_RESEND,
+        AUTH_PASSWORD_RESET,
+        AUTH_LOGIN;
 
         int limit(RateLimitProperties properties) {
             return switch (this) {
@@ -291,6 +308,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 case EMAIL_RESEND -> properties.emailResendPerWindow();
                 case ADMIN_WRITE -> properties.adminWritePerWindow();
                 case WISHLIST -> properties.wishlistPerWindow();
+                case AUTH_REGISTER -> properties.authRegisterPerWindow();
+                case AUTH_VERIFY_RESEND -> properties.authVerifyResendPerWindow();
+                case AUTH_PASSWORD_RESET -> properties.authPasswordResetPerWindow();
+                case AUTH_LOGIN -> properties.authLoginPerWindow();
             };
         }
 
@@ -298,6 +319,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
             return switch (this) {
                 case DRAW -> properties.drawWindow();
                 case EMAIL_LINKS, EMAIL_RESEND -> properties.emailWindow();
+                case AUTH_REGISTER -> properties.authRegisterWindow();
+                case AUTH_VERIFY_RESEND, AUTH_PASSWORD_RESET -> properties.authEmailWindow();
+                case AUTH_LOGIN -> properties.authLoginWindow();
                 default -> properties.window();
             };
         }

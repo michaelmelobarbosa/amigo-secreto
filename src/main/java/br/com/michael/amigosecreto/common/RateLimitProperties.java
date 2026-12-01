@@ -21,9 +21,16 @@ public record RateLimitProperties(
         int emailLinksPerWindow,
         int emailResendPerWindow,
         int adminWritePerWindow,
+        int authRegisterPerWindow,
+        int authVerifyResendPerWindow,
+        int authPasswordResetPerWindow,
+        int authLoginPerWindow,
         Duration window,
         Duration drawWindow,
         Duration emailWindow,
+        Duration authRegisterWindow,
+        Duration authEmailWindow,
+        Duration authLoginWindow,
         int maxKeys) {
 
     public RateLimitProperties {
@@ -34,9 +41,16 @@ public record RateLimitProperties(
         emailLinksPerWindow = positive(emailLinksPerWindow, 10);
         emailResendPerWindow = positive(emailResendPerWindow, 20);
         adminWritePerWindow = positive(adminWritePerWindow, 40);
+        authRegisterPerWindow = positive(authRegisterPerWindow, 5);
+        authVerifyResendPerWindow = positive(authVerifyResendPerWindow, 5);
+        authPasswordResetPerWindow = positive(authPasswordResetPerWindow, 5);
+        authLoginPerWindow = positive(authLoginPerWindow, 10);
         window = positive(window, Duration.ofMinutes(10));
         drawWindow = positive(drawWindow, Duration.ofHours(1));
         emailWindow = positive(emailWindow, Duration.ofHours(1));
+        authRegisterWindow = positive(authRegisterWindow, Duration.ofHours(1));
+        authEmailWindow = positive(authEmailWindow, Duration.ofMinutes(20));
+        authLoginWindow = positive(authLoginWindow, Duration.ofMinutes(15));
         maxKeys = positive(maxKeys, 10_000);
     }
 

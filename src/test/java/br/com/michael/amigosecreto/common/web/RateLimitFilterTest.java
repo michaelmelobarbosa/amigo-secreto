@@ -238,6 +238,93 @@ class RateLimitFilterTest {
                 .doesNotContain("<script");
     }
 
+    @Test
+    void limitsAuthRoutesWithDedicatedBucketsAndWindows() throws Exception {
+        RateLimitFilter filter = filter(authProperties(2, 2, 2, 3));
+
+        assertThat(call(filter, "POST", "/register", "203.0.113.10").passed()).isTrue();
+        assertThat(call(filter, "POST", "/register", "203.0.113.10").passed()).isTrue();
+        Result blockedRegister = call(filter, "POST", "/register", "203.0.113.10");
+        assertThat(blockedRegister.passed()).isFalse();
+        assertThat(blockedRegister.status()).isEqualTo(429);
+        assertThat(blockedRegister.retryAfter()).isEqualTo("3600");
+
+        assertThat(call(filter, "POST", "/verify-email/resend", "203.0.113.10").passed()).isTrue();
+        assertThat(call(filter, "POST", "/verify-email/resend", "203.0.113.10").passed()).isTrue();
+        Result blockedVerify = call(filter, "POST", "/verify-email/resend", "203.0.113.10");
+        assertThat(blockedVerify.passed()).isFalse();
+        assertThat(blockedVerify.retryAfter()).isEqualTo("1200");
+
+        assertThat(call(filter, "POST", "/forgot-password", "203.0.113.10").passed()).isTrue();
+        assertThat(call(filter, "POST", "/forgot-password", "203.0.113.10").passed()).isTrue();
+        Result blockedReset = call(filter, "POST", "/forgot-password", "203.0.113.10");
+        assertThat(blockedReset.passed()).isFalse();
+        assertThat(blockedReset.retryAfter()).isEqualTo("1200");
+
+        assertThat(call(filter, "POST", "/login", "203.0.113.10").passed()).isTrue();
+        assertThat(call(filter, "POST", "/login", "203.0.113.10").passed()).isTrue();
+        assertThat(call(filter, "POST", "/login", "203.0.113.10").passed()).isTrue();
+        Result blockedLogin = call(filter, "POST", "/login", "203.0.113.10");
+        assertThat(blockedLogin.passed()).isFalse();
+        assertThat(blockedLogin.retryAfter()).isEqualTo("900");
+
+        assertThat(call(filter, "POST", "/login;x=1", "203.0.113.10").passed()).isFalse();
+        assertThat(call(filter, "POST", "//login", "203.0.113.10").passed()).isFalse();
+
+        clock.advance(Duration.ofMinutes(16));
+        assertThat(call(filter, "POST", "/login", "203.0.113.10").passed()).isTrue();
+        assertThat(call(filter, "POST", "/verify-email/resend", "203.0.113.10").passed()).isFalse();
+        assertThat(call(filter, "POST", "/register", "203.0.113.10").passed()).isFalse();
+
+        clock.advance(Duration.ofMinutes(5));
+        assertThat(call(filter, "POST", "/verify-email/resend", "203.0.113.10").passed()).isTrue();
+        assertThat(call(filter, "POST", "/register", "203.0.113.10").passed()).isFalse();
+
+        clock.advance(Duration.ofMinutes(40));
+        assertThat(call(filter, "POST", "/register", "203.0.113.10").passed()).isTrue();
+    }
+
+    @Test
+    void limitsManagedEventRoutesWithAdminCategories() throws Exception {
+        RateLimitFilter filter = filter(new RateLimitProperties(
+                true,
+                5,
+                30,
+                1,
+                30,
+                10,
+                1,
+                2,
+                5,
+                5,
+                5,
+                10,
+                Duration.ofMinutes(10),
+                Duration.ofHours(1),
+                Duration.ofHours(1),
+                Duration.ofHours(1),
+                Duration.ofMinutes(20),
+                Duration.ofMinutes(15),
+                10_000));
+
+        assertThat(call(filter, "POST", "/app/events/ev-1/participants", "203.0.113.10").passed())
+                .isTrue();
+        assertThat(call(filter, "POST", "/app/events/ev-1/exclusions", "203.0.113.10").passed())
+                .isTrue();
+        assertThat(call(filter, "POST", "/app/events/ev-1/participants", "203.0.113.10").passed())
+                .isFalse();
+
+        assertThat(call(filter, "POST", "/app/events/ev-1/draw", "203.0.113.10").passed())
+                .isTrue();
+        assertThat(call(filter, "POST", "/app/events/ev-1/redraw", "203.0.113.10").passed())
+                .isFalse();
+
+        assertThat(call(filter, "POST", "/app/events/ev-1/participants/p-1/email/resend", "203.0.113.10")
+                .passed()).isTrue();
+        assertThat(call(filter, "POST", "/app/events/ev-1/participants/p-1/email/resend", "203.0.113.10")
+                .passed()).isFalse();
+    }
+
     private RateLimitFilter filter(RateLimitProperties properties) {
         return new RateLimitFilter(properties, clock);
     }
@@ -258,9 +345,16 @@ class RateLimitFilterTest {
                 10,
                 20,
                 40,
+                5,
+                5,
+                5,
+                10,
                 Duration.ofMinutes(10),
                 Duration.ofHours(1),
                 Duration.ofHours(1),
+                Duration.ofHours(1),
+                Duration.ofMinutes(20),
+                Duration.ofMinutes(15),
                 maxKeys);
     }
 
@@ -274,9 +368,16 @@ class RateLimitFilterTest {
                 10,
                 20,
                 adminWrite,
+                5,
+                5,
+                5,
+                10,
                 Duration.ofMinutes(10),
                 Duration.ofHours(1),
                 Duration.ofHours(1),
+                Duration.ofHours(1),
+                Duration.ofMinutes(20),
+                Duration.ofMinutes(15),
                 10_000);
     }
 
@@ -291,9 +392,40 @@ class RateLimitFilterTest {
                 links,
                 resend,
                 40,
+                5,
+                5,
+                5,
+                10,
                 Duration.ofMinutes(10),
                 Duration.ofHours(1),
                 emailWindow,
+                Duration.ofHours(1),
+                Duration.ofMinutes(20),
+                Duration.ofMinutes(15),
+                10_000);
+    }
+
+    private static RateLimitProperties authProperties(
+            int register, int verifyResend, int passwordReset, int login) {
+        return new RateLimitProperties(
+                true,
+                5,
+                30,
+                10,
+                30,
+                10,
+                20,
+                40,
+                register,
+                verifyResend,
+                passwordReset,
+                login,
+                Duration.ofMinutes(10),
+                Duration.ofHours(1),
+                Duration.ofHours(1),
+                Duration.ofHours(1),
+                Duration.ofMinutes(20),
+                Duration.ofMinutes(15),
                 10_000);
     }
 

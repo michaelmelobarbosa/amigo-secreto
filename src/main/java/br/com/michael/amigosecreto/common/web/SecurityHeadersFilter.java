@@ -60,6 +60,16 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
     private boolean isSensitive(String path) {
         return path.startsWith("/admin/")
                 || path.startsWith("/p/")
-                || path.startsWith("/join/");
+                || path.startsWith("/join/")
+                || matchesRoutePrefix(path, "/app")
+                || matchesRoutePrefix(path, "/login")
+                || matchesRoutePrefix(path, "/register")
+                || matchesRoutePrefix(path, "/forgot-password")
+                || matchesRoutePrefix(path, "/reset-password")
+                || matchesRoutePrefix(path, "/verify-email");
+    }
+
+    private static boolean matchesRoutePrefix(String path, String prefix) {
+        return path.equals(prefix) || path.startsWith(prefix + "/");
     }
 }
