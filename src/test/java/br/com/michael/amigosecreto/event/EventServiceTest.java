@@ -7,11 +7,15 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import br.com.michael.amigosecreto.account.Account;
+import br.com.michael.amigosecreto.account.AccountRepository;
 import br.com.michael.amigosecreto.common.NotFoundException;
 import br.com.michael.amigosecreto.participant.Participant;
 import br.com.michael.amigosecreto.participant.ParticipantRepository;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -26,15 +30,18 @@ class EventServiceTest {
     private final EventService eventService;
     private final EventRepository eventRepository;
     private final ParticipantRepository participantRepository;
+    private final AccountRepository accountRepository;
 
     @Autowired
     EventServiceTest(
             EventService eventService,
             EventRepository eventRepository,
-            ParticipantRepository participantRepository) {
+            ParticipantRepository participantRepository,
+            AccountRepository accountRepository) {
         this.eventService = eventService;
         this.eventRepository = eventRepository;
         this.participantRepository = participantRepository;
+        this.accountRepository = accountRepository;
     }
 
     @Test
@@ -96,6 +103,28 @@ class EventServiceTest {
                 () -> eventService.byInviteCode("inv_inexistente"));
         assertEquals("Evento não encontrado.", inviteError.getMessage());
         assertFalse(inviteError.getMessage().contains("inv_inexistente"));
+    }
+
+    @Test
+    void findOrganizerOfReturnsEmptyWhenManagedEventHasNoOrganizerParticipant() {
+        Account owner = new Account("Org", "org@example.com", "hash", Instant.now());
+        accountRepository.saveAndFlush(owner);
+
+        Event managedWithoutOrg = Event.managed(
+                owner, "Sem Organizador", LocalDate.of(2026, 12, 24),
+                null, "inv_no_org", Instant.now());
+        eventRepository.saveAndFlush(managedWithoutOrg);
+
+        assertEquals(Optional.empty(), eventService.findOrganizerOf(managedWithoutOrg));
+        assertThrows(NotFoundException.class, () -> eventService.organizerOf(managedWithoutOrg));
+
+        Participant organizer = new Participant(managedWithoutOrg, "Org", "p_org_present", true);
+        participantRepository.saveAndFlush(organizer);
+
+        assertEquals(
+                organizer.getId(),
+                eventService.findOrganizerOf(managedWithoutOrg).orElseThrow().getId());
+        assertEquals(organizer.getId(), eventService.organizerOf(managedWithoutOrg).getId());
     }
 
     private static CreateEventCommand defaultCommand() {

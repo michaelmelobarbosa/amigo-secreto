@@ -8,6 +8,7 @@ import br.com.michael.amigosecreto.notification.NotificationRepository;
 import br.com.michael.amigosecreto.participant.Participant;
 import br.com.michael.amigosecreto.participant.ParticipantRepository;
 import java.time.Instant;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -89,8 +90,13 @@ public class EventService {
     }
 
     @Transactional(readOnly = true)
+    public Optional<Participant> findOrganizerOf(Event event) {
+        return participantRepository.findByEvent_IdAndOrganizerTrue(event.getId());
+    }
+
+    @Transactional(readOnly = true)
     public Participant organizerOf(Event event) {
-        return participantRepository.findByEvent_IdAndOrganizerTrue(event.getId())
+        return findOrganizerOf(event)
                 .orElseThrow(() -> new NotFoundException("Organizador não encontrado."));
     }
 
