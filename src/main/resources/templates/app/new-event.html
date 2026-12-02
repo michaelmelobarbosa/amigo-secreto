@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/common :: head('Novo evento')}"></head>
+<body>
+<header th:replace="~{fragments/common :: nav('')}"></header>
+
+<main class="container content" id="conteudo">
+    <section class="notice ticket-card" aria-labelledby="new-event-heading">
+        <div class="ticket-header">
+            <span class="eyebrow-pill">
+                <span th:replace="~{fragments/icons :: iconGift}"></span>
+                <span>Conta do organizador</span>
+            </span>
+            <h1 id="new-event-heading">Criar amigo secreto</h1>
+            <p class="muted">O evento ficará salvo no seu painel. Participantes continuam entrando pelo link de convite sem precisar de senha.</p>
+        </div>
+
+        <div class="alert alert-error" role="alert" th:if="${error}" th:text="${error}"></div>
+        <div class="alert alert-error" role="alert" data-validation-summary
+             th:if="${#fields.hasErrors('form.*')}">
+            <strong>Confira os campos destacados abaixo</strong> antes de criar o evento.
+        </div>
+
+        <form th:action="@{/app/events/new}" th:object="${form}" method="post" novalidate>
+            <div th:replace="~{fragments/common :: csrf}"></div>
+
+            <div class="field">
+                <label for="managed-name">Nome do evento</label>
+                <input id="managed-name" type="text" th:field="*{name}" maxlength="80"
+                       placeholder="Ex.: Amigo Secreto da Família" required autocomplete="off"
+                       th:attr="aria-invalid=${#fields.hasErrors('name') ? 'true' : null},aria-describedby=${#fields.hasErrors('name') ? 'managed-name-error' : null}">
+                <p class="field-error" id="managed-name-error"
+                   th:if="${#fields.hasErrors('name')}" th:errors="*{name}">Erro no nome</p>
+            </div>
+
+            <div class="field-grid-2">
+                <div class="field">
+                    <label for="managed-date">Data do evento <span class="optional-tag">opcional</span></label>
+                    <input id="managed-date" type="date" th:field="*{eventDate}"
+                           th:attr="aria-invalid=${#fields.hasErrors('eventDate') ? 'true' : null},aria-describedby=${#fields.hasErrors('eventDate') ? 'managed-date-error' : null}">
+                    <p class="field-error" id="managed-date-error"
+                       th:if="${#fields.hasErrors('eventDate')}" th:errors="*{eventDate}">Erro na data</p>
+                </div>
+
+                <div class="field">
+                    <label for="managed-value">Valor sugerido <span class="optional-tag">opcional</span></label>
+                    <div class="input-prefix-wrap">
+                        <span class="input-prefix" aria-hidden="true">R$</span>
+                        <input id="managed-value" type="number" th:field="*{suggestedValue}"
+                               min="0" step="0.01" inputmode="decimal" placeholder="50,00"
+                               th:attr="aria-invalid=${#fields.hasErrors('suggestedValue') ? 'true' : null},aria-describedby=${#fields.hasErrors('suggestedValue') ? 'managed-value-error' : null}">
+                    </div>
+                    <p class="field-error" id="managed-value-error"
+                       th:if="${#fields.hasErrors('suggestedValue')}" th:errors="*{suggestedValue}">Erro no valor</p>
+                </div>
+            </div>
+
+            <div class="field checkbox-field">
+                <label class="checkbox-label" for="organizer-participates">
+                    <input id="organizer-participates" type="checkbox" th:field="*{organizerParticipates}">
+                    <span>Quero participar do sorteio</span>
+                </label>
+                <p class="field-hint muted">Desmarque se quiser apenas organizar o grupo sem entrar na lista do sorteio.</p>
+            </div>
+
+            <div class="field">
+                <label for="managed-organizer-name">Seu nome como participante <span class="optional-tag">se participar</span></label>
+                <input id="managed-organizer-name" type="text" th:field="*{organizerName}" maxlength="80"
+                       placeholder="Como o grupo conhece você" autocomplete="name"
+                       th:attr="aria-invalid=${#fields.hasErrors('organizerName') ? 'true' : null},aria-describedby=${#fields.hasErrors('organizerName') ? 'managed-organizer-error' : null}">
+                <p class="field-error" id="managed-organizer-error"
+                   th:if="${#fields.hasErrors('organizerName')}" th:errors="*{organizerName}">Erro no nome</p>
+            </div>
+
+            <div class="row-actions">
+                <button class="button button-lg" type="submit">Criar evento</button>
+                <a class="button secondary button-lg" th:href="@{/app}">Cancelar</a>
+            </div>
+        </form>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/common :: footer}"></footer>
+<div th:replace="~{fragments/common :: scripts}"></div>
+</body>
+</html>

@@ -3,6 +3,7 @@ package br.com.michael.amigosecreto.invite;
 import br.com.michael.amigosecreto.common.LinkBuilder;
 import br.com.michael.amigosecreto.event.Event;
 import br.com.michael.amigosecreto.participant.Participant;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 
 /**
@@ -19,15 +20,24 @@ public class InviteService {
     }
 
     public InviteLinks linksFor(Event event, Participant organizer) {
-        String organizerUrl = linkBuilder.participant(organizer);
+        return linksFor(event, Optional.of(organizer));
+    }
+
+    public InviteLinks linksFor(Event event, Optional<Participant> organizer) {
+        String adminUrl = event.isManaged() ? null : linkBuilder.admin(event);
         String inviteUrl = linkBuilder.join(event);
+        String organizerUrl = organizer.map(linkBuilder::participant).orElse(null);
+        String organizerWhatsappUrl = organizer
+                .map(p -> linkBuilder.whatsapp(
+                        participantText(event, p.getName(), linkBuilder.participant(p))))
+                .orElse(null);
 
         return new InviteLinks(
-                linkBuilder.admin(event),
+                adminUrl,
                 organizerUrl,
                 inviteUrl,
                 linkBuilder.whatsapp(inviteText(event, inviteUrl)),
-                linkBuilder.whatsapp(participantText(event, organizer.getName(), organizerUrl)));
+                organizerWhatsappUrl);
     }
 
     public String participantShareText(Event event, Participant participant) {

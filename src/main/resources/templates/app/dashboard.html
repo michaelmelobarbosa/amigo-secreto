@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/common :: head('Meus eventos')}"></head>
+<body>
+<header th:replace="~{fragments/common :: nav('')}"></header>
+
+<main class="container content" id="conteudo">
+    <div class="alert alert-success" role="status" th:if="${message}" th:text="${message}"></div>
+    <div class="alert alert-error" role="alert" th:if="${error}" th:text="${error}"></div>
+
+    <section class="card dashboard-hero">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">Painel do organizador</p>
+                <h1 th:text="|Olá, ${accountName}|">Olá, Organizador</h1>
+                <p class="muted" th:text="|Você tem ${activeCount} de ${maxActiveEvents} eventos ativos.|">0 de 20 eventos ativos.</p>
+            </div>
+            <div class="hero-status-actions">
+                <a class="button" th:if="${canCreateEvent}" th:href="@{/app/events/new}">Novo evento</a>
+                <a class="button secondary" th:href="@{/app/account}">Minha conta</a>
+                <form th:action="@{/logout}" method="post">
+                    <div th:replace="~{fragments/common :: csrf}"></div>
+                    <button class="button ghost" type="submit">Sair</button>
+                </form>
+            </div>
+        </div>
+        <p class="alert alert-warning" role="status" th:if="${!canCreateEvent}">
+            Você atingiu o limite de 20 eventos ativos. Arquive ou apague um evento antigo para liberar espaço.
+        </p>
+    </section>
+
+    <section class="card" aria-labelledby="active-events-heading">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">Em andamento</p>
+                <div class="heading-with-count">
+                    <h2 id="active-events-heading">Eventos ativos</h2>
+                    <span class="count-pill" th:text="${activeEvents.size()}">0</span>
+                </div>
+            </div>
+        </div>
+
+        <p class="muted" th:if="${activeEvents.isEmpty()}">
+            Nenhum evento ativo ainda. Crie um novo evento acima ou vincule um evento rápido logo abaixo.
+        </p>
+
+        <div class="event-cards-grid" th:if="${!activeEvents.isEmpty()}">
+            <article class="event-summary-card" th:each="ev : ${activeEvents}">
+                <div class="section-heading">
+                    <h3 th:text="${ev.name}">Amigo Secreto</h3>
+                    <span class="badge"
+                          th:classappend="${ev.status.name() == 'DRAWN' ? ' badge-success' : (ev.registrationOpen ? ' badge-success' : ' badge-warning')}"
+                          th:text="${ev.status.name() == 'DRAWN' ? 'Sorteio realizado' : (ev.registrationOpen ? 'Inscrições abertas' : 'Inscrições encerradas')}">Inscrições abertas</span>
+                </div>
+                <dl class="details">
+                    <div>
+                        <dt>Data</dt>
+                        <dd th:text="${ev.eventDate == null ? 'A definir' : #temporals.format(ev.eventDate, 'dd/MM/yyyy')}">24/12/2026</dd>
+                    </div>
+                    <div>
+                        <dt>Participantes</dt>
+                        <dd th:text="${ev.participantCount}">0</dd>
+                    </div>
+                    <div>
+                        <dt>Visualizações</dt>
+                        <dd th:text="|${ev.viewedCount} de ${ev.participantCount}|">0 de 0</dd>
+                    </div>
+                </dl>
+                <div class="row-actions">
+                    <a class="button secondary button-sm" th:href="@{/app/events/{id}(id=${ev.id})}">Abrir painel</a>
+                </div>
+            </article>
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="archived-events-heading" th:if="${!archivedEvents.isEmpty()}">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">Histórico</p>
+                <div class="heading-with-count">
+                    <h2 id="archived-events-heading">Eventos arquivados</h2>
+                    <span class="count-pill" th:text="${archivedEvents.size()}">0</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="event-cards-grid">
+            <article class="event-summary-card" th:each="ev : ${archivedEvents}">
+                <div class="section-heading">
+                    <h3 th:text="${ev.name}">Evento passado</h3>
+                    <span class="badge badge-neutral">Arquivado</span>
+                </div>
+                <dl class="details">
+                    <div>
+                        <dt>Data</dt>
+                        <dd th:text="${ev.eventDate == null ? 'A definir' : #temporals.format(ev.eventDate, 'dd/MM/yyyy')}">24/12/2025</dd>
+                    </div>
+                    <div>
+                        <dt>Participantes</dt>
+                        <dd th:text="${ev.participantCount}">0</dd>
+                    </div>
+                    <div>
+                        <dt>Visualizações</dt>
+                        <dd th:text="|${ev.viewedCount} de ${ev.participantCount}|">0 de 0</dd>
+                    </div>
+                </dl>
+                <div class="row-actions">
+                    <a class="button secondary button-sm" th:href="@{/app/events/{id}(id=${ev.id})}">Abrir painel</a>
+                </div>
+            </article>
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="claim-heading">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">Migrar evento rápido</p>
+                <h2 id="claim-heading">Vincular evento criado sem login</h2>
+            </div>
+        </div>
+        <p class="muted">Cole o link do painel (<code>/admin/adm_...</code>) ou o token <code>adm_...</code> para transferir o evento para sua conta. O link antigo de administrador deixará de funcionar permanentemente.</p>
+
+        <form class="inline-email-form" th:action="@{/app/events/claim}" th:object="${claimForm}" method="post" novalidate>
+            <div th:replace="~{fragments/common :: csrf}"></div>
+            <div class="field">
+                <label for="claim-token">Link ou token do painel</label>
+                <div class="inline-input-action">
+                    <input id="claim-token" type="text" th:field="*{tokenOrUrl}" maxlength="500"
+                           placeholder="https://.../admin/adm_... ou adm_..." required>
+                    <button class="button" type="submit">Vincular evento</button>
+                </div>
+            </div>
+        </form>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/common :: footer}"></footer>
+<div th:replace="~{fragments/common :: scripts}"></div>
+</body>
+</html>

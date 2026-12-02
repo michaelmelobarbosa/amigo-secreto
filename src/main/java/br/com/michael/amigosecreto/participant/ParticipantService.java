@@ -37,6 +37,8 @@ public class ParticipantService {
 
     private static final String PARTICIPANT_NOT_FOUND = "Participante não encontrado.";
     private static final String EVENT_NOT_FOUND = "Evento não encontrado.";
+    private static final String ARCHIVED_ERROR =
+            "Eventos arquivados não podem ser alterados. Desarquive primeiro.";
 
     private final ParticipantRepository participantRepository;
     private final EventRepository eventRepository;
@@ -86,18 +88,33 @@ public class ParticipantService {
     public Participant addByOrganizer(
             Event event, String name, String email, String wishlist) {
         Event locked = lockEvent(event);
-        if (!locked.isOpen()) {
-            throw new RuleViolationException(
-                    "Participantes só podem ser adicionados antes do sorteio.");
-        }
-        ensureParticipantLimit(locked);
-        return persist(locked, name, email, wishlist);
+        return performAddByOrganizer(locked, name, email, wishlist);
     }
 
     /** Inclusão pelo painel sem e-mail: o aviso do sorteio simplesmente não sai. */
     @Transactional
     public Participant addByOrganizer(Event event, String name, String wishlist) {
         return addByOrganizer(event, name, null, wishlist);
+    }
+
+    @Transactional
+    public Participant addByOwner(
+            UUID eventId, UUID ownerId, String name, String email, String wishlist) {
+        Event locked = lockOwnedEvent(eventId, ownerId);
+        return performAddByOrganizer(locked, name, email, wishlist);
+    }
+
+    private Participant performAddByOrganizer(
+            Event locked, String name, String email, String wishlist) {
+        if (locked.isArchived()) {
+            throw new RuleViolationException(ARCHIVED_ERROR);
+        }
+        if (!locked.isOpen()) {
+            throw new RuleViolationException(
+                    "Participantes só podem ser adicionados antes do sorteio.");
+        }
+        ensureParticipantLimit(locked);
+        return persist(locked, name, email, wishlist);
     }
 
     /**
@@ -130,6 +147,19 @@ public class ParticipantService {
     @Transactional
     public void remove(Event event, UUID participantId) {
         Event locked = lockEvent(event);
+        performRemove(locked, participantId);
+    }
+
+    @Transactional
+    public void removeByOwner(UUID eventId, UUID ownerId, UUID participantId) {
+        Event locked = lockOwnedEvent(eventId, ownerId);
+        performRemove(locked, participantId);
+    }
+
+    private void performRemove(Event locked, UUID participantId) {
+        if (locked.isArchived()) {
+            throw new RuleViolationException(ARCHIVED_ERROR);
+        }
         if (!locked.isOpen()) {
             throw new RuleViolationException(
                     "Participantes só podem ser removidos antes do sorteio.");
@@ -200,6 +230,11 @@ public class ParticipantService {
 
     private Event lockEvent(Event event) {
         return eventRepository.findByIdForUpdate(event.getId())
+                .orElseThrow(() -> new NotFoundException(EVENT_NOT_FOUND));
+    }
+
+    private Event lockOwnedEvent(UUID eventId, UUID ownerId) {
+        return eventRepository.findByIdAndOwnerIdForUpdate(eventId, ownerId)
                 .orElseThrow(() -> new NotFoundException(EVENT_NOT_FOUND));
     }
 

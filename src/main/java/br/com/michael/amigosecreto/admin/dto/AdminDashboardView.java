@@ -12,6 +12,9 @@ public record AdminDashboardView(
         BigDecimal suggestedValue,
         String statusLabel,
         boolean registrationOpen,
+        boolean archived,
+        boolean managedMode,
+        boolean organizerParticipating,
         int drawCount,
         Instant drawnAt,
         String inviteUrl,
@@ -30,5 +33,7 @@ public record AdminDashboardView(
         String drawDisabledReason,
         boolean drawn,
         boolean redrawn,
+        boolean canRedrawOrReopen,
+        boolean canRegenerateInvite,
         String drawnAtLabel) {
 }

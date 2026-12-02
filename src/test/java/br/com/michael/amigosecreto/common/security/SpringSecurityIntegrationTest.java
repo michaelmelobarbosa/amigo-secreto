@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import br.com.michael.amigosecreto.account.Account;
 import br.com.michael.amigosecreto.account.AccountRepository;
@@ -96,7 +97,8 @@ class SpringSecurityIntegrationTest {
         accountRepository.saveAndFlush(account);
 
         mockMvc.perform(get("/app").with(user(AccountPrincipal.from(account))))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isOk())
+                .andExpect(view().name("app/dashboard"));
     }
 
     @Test
