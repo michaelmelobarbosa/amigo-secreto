@@ -28,11 +28,27 @@
             <span class="header-event-name" th:text="${eventName}">Evento</span>
         </div>
         <div class="header-actions">
-            <nav aria-label="Navegação principal">
+            <nav class="header-nav" aria-label="Navegação principal">
                 <a class="nav-pill" th:href="@{/}" data-nav-home>
                     <span th:replace="~{fragments/icons :: iconHome}"></span>
                     <span>Início</span>
                 </a>
+                <a class="nav-pill" th:if="${currentAccount == null}" th:href="@{/login}">
+                    <span>Entrar</span>
+                </a>
+                <a class="nav-pill nav-pill-primary" th:if="${currentAccount == null}" th:href="@{/register}">
+                    <span>Criar conta</span>
+                </a>
+                <a class="nav-pill" th:if="${currentAccount != null}" th:href="@{/app}">
+                    <span>Meus eventos</span>
+                </a>
+                <a class="nav-pill" th:if="${currentAccount != null}" th:href="@{/app/account}">
+                    <span>Conta</span>
+                </a>
+                <form class="nav-logout-form" th:if="${currentAccount != null}" th:action="@{/logout}" method="post">
+                    <div th:replace="~{fragments/common :: csrf}"></div>
+                    <button class="nav-pill nav-pill-button" type="submit">Sair</button>
+                </form>
             </nav>
             <button class="theme-toggle" type="button" data-theme-toggle
                     aria-label="Alternar tema claro ou escuro" title="Alternar tema">
@@ -49,8 +65,8 @@
 
 <footer class="site-footer" th:fragment="footer">
     <div class="container footer-content">
-        <p>Organize seu amigo secreto sem cadastro e com sigilo.</p>
-        <span class="footer-meta">Acesso seguro por link exclusivo</span>
+        <p>Organize seu amigo secreto no modo rápido ou com conta de organizador.</p>
+        <span class="footer-meta">Participantes sempre sem login e com sigilo</span>
     </div>
 </footer>
 

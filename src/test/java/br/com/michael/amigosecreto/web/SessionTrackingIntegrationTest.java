@@ -27,7 +27,7 @@ class SessionTrackingIntegrationTest {
     void doesNotRewriteUrlsWithJsessionIdWhenClientHasNoCookie() throws Exception {
         HttpClient client = HttpClient.newHttpClient();
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("http://localhost:" + port + "/"))
+                .uri(URI.create("http://localhost:" + port + "/events/new"))
                 .GET()
                 .build();
 

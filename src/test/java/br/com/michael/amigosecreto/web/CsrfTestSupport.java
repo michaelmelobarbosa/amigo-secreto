@@ -18,7 +18,7 @@ final class CsrfTestSupport {
 
     static MockHttpSession sessionWithCsrfToken(MockMvc mockMvc) throws Exception {
         MockHttpSession session = new MockHttpSession();
-        MvcResult result = mockMvc.perform(get("/").session(session))
+        MvcResult result = mockMvc.perform(get("/events/new").session(session))
                 .andExpect(status().isOk())
                 .andReturn();
         CsrfToken csrfToken = (CsrfToken) result.getRequest().getAttribute(CsrfToken.class.getName());

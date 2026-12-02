@@ -1,5 +1,6 @@
 package br.com.michael.amigosecreto.event;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -19,11 +20,17 @@ public class EventController {
     }
 
     @GetMapping("/")
-    public String index(Model model) {
+    public String index(HttpServletRequest request, Model model) {
+        model.addAttribute("loggedOut", request.getParameterMap().containsKey("logout"));
+        return "index";
+    }
+
+    @GetMapping("/events/new")
+    public String newQuickEvent(Model model) {
         if (!model.containsAttribute("form")) {
             model.addAttribute("form", new CreateEventForm("", null, null, ""));
         }
-        return "index";
+        return "events/new";
     }
 
     @PostMapping("/events")
@@ -33,7 +40,7 @@ public class EventController {
             RedirectAttributes redirectAttributes) {
 
         if (bindingResult.hasErrors()) {
-            return "index";
+            return "events/new";
         }
 
         Event event = eventService.create(new CreateEventCommand(

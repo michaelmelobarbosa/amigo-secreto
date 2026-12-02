@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/common :: head('Criar evento rápido')}"></head>
+<body>
+<header th:replace="~{fragments/common :: nav('')}"></header>
+
+<main class="container content" id="conteudo">
+    <section class="notice ticket-card" aria-labelledby="form-heading">
+        <div class="ticket-header">
+            <span class="eyebrow-pill">
+                <span th:replace="~{fragments/icons :: iconSparkles}"></span>
+                <span>Modo rápido · Sem cadastro</span>
+            </span>
+            <h1 id="form-heading">Criar amigo secreto</h1>
+            <p class="muted">Você já entra automaticamente na lista como participante e recebe um link exclusivo para gerenciar o painel.</p>
+        </div>
+
+        <div class="alert alert-error" role="alert" data-validation-summary
+             th:if="${#fields.hasErrors('form.*')}">
+            <strong>Confira os campos destacados abaixo</strong> antes de criar o evento.
+        </div>
+
+        <form th:action="@{/events}" th:object="${form}" method="post" novalidate>
+            <div th:replace="~{fragments/common :: csrf}"></div>
+
+            <div class="field">
+                <label for="name">Nome do evento</label>
+                <input type="text" id="name" th:field="*{name}" maxlength="80"
+                       placeholder="Ex.: Confraternização do Time"
+                       autocomplete="off" required
+                       th:attr="aria-invalid=${#fields.hasErrors('name') ? 'true' : null},aria-describedby=${#fields.hasErrors('name') ? 'event-name-error' : null}">
+                <p class="field-error" id="event-name-error"
+                   th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p>
+            </div>
+
+            <div class="field-grid-2">
+                <div class="field">
+                    <label for="eventDate">Data do evento <span class="optional-tag">opcional</span></label>
+                    <input type="date" id="eventDate" th:field="*{eventDate}"
+                           th:attr="aria-invalid=${#fields.hasErrors('eventDate') ? 'true' : null},aria-describedby=${#fields.hasErrors('eventDate') ? 'event-date-error' : null}">
+                    <p class="field-error" id="event-date-error"
+                       th:if="${#fields.hasErrors('eventDate')}" th:errors="*{eventDate}"></p>
+                </div>
+
+                <div class="field">
+                    <label for="suggestedValue">Valor sugerido <span class="optional-tag">opcional</span></label>
+                    <div class="input-prefix-wrap">
+                        <span class="input-prefix" aria-hidden="true">R$</span>
+                        <input type="number" id="suggestedValue" th:field="*{suggestedValue}"
+                               min="0" step="0.01" inputmode="decimal" placeholder="50,00"
+                               th:attr="aria-invalid=${#fields.hasErrors('suggestedValue') ? 'true' : null},aria-describedby=${#fields.hasErrors('suggestedValue') ? 'event-value-error' : null}">
+                    </div>
+                    <p class="field-error" id="event-value-error"
+                       th:if="${#fields.hasErrors('suggestedValue')}" th:errors="*{suggestedValue}"></p>
+                </div>
+            </div>
+
+            <div class="field">
+                <label for="organizerName">Seu nome (organizador)</label>
+                <input type="text" id="organizerName" th:field="*{organizerName}" maxlength="80"
+                       placeholder="Como o grupo conhece você" autocomplete="name" required
+                       th:attr="aria-invalid=${#fields.hasErrors('organizerName') ? 'true' : null},aria-describedby=${#fields.hasErrors('organizerName') ? 'organizer-name-error' : null}">
+                <p class="field-error" id="organizer-name-error"
+                   th:if="${#fields.hasErrors('organizerName')}" th:errors="*{organizerName}"></p>
+            </div>
+
+            <button class="button button-lg button-block" type="submit">Criar evento</button>
+            <p class="form-footnote muted">
+                Na próxima tela você poderá copiar, baixar ou enviar seus links por e&#8209;mail.
+                Prefere organizar vários grupos? <a th:href="@{/register}">Crie uma conta de organizador</a>.
+            </p>
+        </form>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/common :: footer}"></footer>
+<div th:replace="~{fragments/common :: scripts}"></div>
+</body>
+</html>

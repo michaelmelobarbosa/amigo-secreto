@@ -3,6 +3,7 @@ package br.com.michael.amigosecreto.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -13,6 +14,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+import br.com.michael.amigosecreto.account.Account;
+import br.com.michael.amigosecreto.account.AccountRepository;
+import br.com.michael.amigosecreto.common.security.AccountPrincipal;
 import br.com.michael.amigosecreto.event.CreateEventCommand;
 import br.com.michael.amigosecreto.event.Event;
 import br.com.michael.amigosecreto.event.EventRepository;
@@ -20,6 +24,7 @@ import br.com.michael.amigosecreto.event.EventService;
 import br.com.michael.amigosecreto.participant.Participant;
 import br.com.michael.amigosecreto.participant.ParticipantRepository;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -47,24 +52,59 @@ class WebFlowIntegrationTest {
     private final EventService eventService;
     private final EventRepository eventRepository;
     private final ParticipantRepository participantRepository;
+    private final AccountRepository accountRepository;
 
     @Autowired
     WebFlowIntegrationTest(
             MockMvc mockMvc,
             EventService eventService,
             EventRepository eventRepository,
-            ParticipantRepository participantRepository) {
+            ParticipantRepository participantRepository,
+            AccountRepository accountRepository) {
         this.mockMvc = mockMvc;
         this.eventService = eventService;
         this.eventRepository = eventRepository;
         this.participantRepository = participantRepository;
+        this.accountRepository = accountRepository;
     }
 
     @Test
-    void indexPageShowsCreateEventForm() throws Exception {
-        mockMvc.perform(get("/"))
+    void indexPageShowsTwoModesWithoutAllocatingSession() throws Exception {
+        MvcResult result = mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("index"))
+                .andExpect(content().string(containsString("Amigo Secreto Rápido")))
+                .andExpect(content().string(containsString("Conta de Organizador")))
+                .andExpect(content().string(containsString("href=\"/events/new\"")))
+                .andExpect(content().string(containsString("href=\"/register\"")))
+                .andExpect(content().string(containsString("href=\"/login\"")))
+                .andReturn();
+        assertThat(result.getRequest().getSession(false)).isNull();
+    }
+
+    @Test
+    void authenticatedIndexShowsAppCtaAndAccountNav() throws Exception {
+        Instant now = Instant.parse("2026-12-01T12:00:00Z");
+        Account account = new Account("Marina", "marina@example.com", "{bcrypt}hash", now);
+        account.markEmailVerified(now);
+        accountRepository.saveAndFlush(account);
+
+        mockMvc.perform(get("/").with(user(AccountPrincipal.from(account))))
+                .andExpect(status().isOk())
+                .andExpect(view().name("index"))
+                .andExpect(content().string(containsString("Ir para Meus Eventos")))
+                .andExpect(content().string(containsString("Meus eventos")))
+                .andExpect(content().string(containsString("Conta")))
+                .andExpect(content().string(containsString("action=\"/logout\"")))
+                .andExpect(content().string(not(containsString("href=\"/login\""))))
+                .andExpect(content().string(not(containsString("href=\"/register\""))));
+    }
+
+    @Test
+    void quickEventFormPageShowsCreateEventForm() throws Exception {
+        mockMvc.perform(get("/events/new"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("events/new"))
                 .andExpect(content().string(containsString("name=\"name\"")))
                 .andExpect(content().string(containsString("name=\"organizerName\"")));
     }
@@ -168,7 +208,7 @@ class WebFlowIntegrationTest {
                         .param("name", "   ")
                         .param("organizerName", "Michael"))
                 .andExpect(status().isOk())
-                .andExpect(view().name("index"))
+                .andExpect(view().name("events/new"))
                 .andExpect(model().attributeHasFieldErrors("form", "name"))
                 .andExpect(content().string(containsString("Informe o nome do evento.")));
 
