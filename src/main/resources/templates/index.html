@@ -10,15 +10,23 @@
         Sessão encerrada com segurança.
     </div>
 
-    <section class="home-intro" aria-labelledby="hero-heading">
-        <span class="eyebrow-pill">
-            <span th:replace="~{fragments/icons :: iconSparkles}"></span>
-            <span>Participantes 100% sem login · Privado · Gratuito</span>
-        </span>
-        <h1 id="hero-heading">Organize seu amigo secreto do jeito que preferir.</h1>
-        <p class="hero-lead">
-            Escolha entre criar um grupo avulso em segundos ou gerenciar vários eventos em um painel único. Nos dois modos, os participantes entram pelo convite e veem o resultado sem precisar de senha.
-        </p>
+    <section class="home-hero-grid" aria-labelledby="hero-heading">
+        <div class="home-intro">
+            <span class="eyebrow-pill">
+                <span th:replace="~{fragments/icons :: iconSparkles}"></span>
+                <span>Participantes 100% sem login · Privado · Gratuito</span>
+            </span>
+            <h1 id="hero-heading">Organize seu amigo secreto do jeito que preferir.</h1>
+            <p class="hero-lead">
+                Escolha entre criar um grupo avulso em segundos ou gerenciar vários eventos em um painel único. Nos dois modos, os participantes entram pelo convite e veem o resultado sem precisar de senha.
+            </p>
+        </div>
+
+        <figure class="home-hero-visual">
+            <img th:src="@{/images/hero-gift-exchange.jpg}"
+                 alt="Ilustração em estilo 3D de amigos trocando um presente embrulhado com laço dourado"
+                 width="960" height="600" decoding="async">
+        </figure>
     </section>
 
     <section class="mode-compare-grid" aria-label="Escolha o modo de organização">
