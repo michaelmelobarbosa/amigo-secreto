@@ -1,12 +1,10 @@
 # Fase 3 — Plano de Implementação e Handoff
 
-Documento autocontido de referência para retomar a implementação da **Fase 3 (Conta de Organizador, Spring Security, Dashboard Multi-Evento e Home em Dois Modos)** a partir de qualquer máquina, alinhado com [SPEC.md §16](SPEC.md#16-fase-3--conta-de-organizador-e-dashboard-multi-evento-planejada), [SECURITY.md](SECURITY.md), [EMAIL.md](EMAIL.md) e [DEVELOPMENT.md](DEVELOPMENT.md).
+Documento autocontido de referência da implementação da **Fase 3 (Conta de Organizador, Spring Security, Dashboard Multi-Evento e Home em Dois Modos)**, alinhado com [SPEC.md §16](SPEC.md#16-fase-3--conta-de-organizador-e-dashboard-multi-evento-implementada), [SECURITY.md](SECURITY.md), [EMAIL.md](EMAIL.md) e [DEVELOPMENT.md](DEVELOPMENT.md).
 
-## 1. Estado atual (checkpoint de handoff)
+## 1. Estado atual
 
-- **Concluído:** alinhamento de produto/arquitetura e atualização das especificações em [SPEC.md](SPEC.md) (§1, §2, §3, §12, §14 e §16), [SECURITY.md](SECURITY.md), [EMAIL.md](EMAIL.md) e [DEVELOPMENT.md](DEVELOPMENT.md).
-- **Pendente:** implementação das Fases 1 a 6 abaixo. **Nenhum arquivo em `src/` ou `pom.xml` foi alterado até este checkpoint.**
-- **Ponto de retomada:** iniciar pela **Fase 1** abaixo.
+- **Concluído:** especificação ([SPEC.md](SPEC.md), [SECURITY.md](SECURITY.md), [EMAIL.md](EMAIL.md), [DEVELOPMENT.md](DEVELOPMENT.md)) e **todas as 6 fases de implementação, auditoria e documentação** concluídas na branch `dev` (Flyway V4–V5, `spring-boot-starter-security`, fluxos de conta e cota em 3 camadas, dashboard `/app` e painel `/app/events/{id}`, home em dois modos e `docker-compose.prod.yml` / `.env.prod.example`).
 
 ## 2. Resumo das decisões fechadas
 
@@ -54,49 +52,49 @@ Documento autocontido de referência para retomar a implementação da **Fase 3 
 
 ### Fase 1 — Schema (Flyway V4/V5) e Domínio de Conta
 
-- [ ] Criar `src/main/resources/db/migration/V4__create_account_and_tokens.sql` (`account` e `account_token` com `ON DELETE CASCADE`, `uk_account_email`, `uk_account_token_hash`, `ck_account_token_type` e índice `(account_id, type, created_at)`).
-- [ ] Criar `src/main/resources/db/migration/V5__add_event_owner_and_archive.sql` (`owner_id` nullable FK `ON DELETE CASCADE` indexado, `archived_at` nullable, `admin_token` nullable e `ck_event_mode_exclusive`).
-- [ ] Criar pacote `account/` com `Account`, `AccountToken`, `AccountTokenType`, `AccountRepository` e `AccountTokenRepository`.
-- [ ] Atualizar `Event` (`owner` lazy, `archivedAt`, `adminToken` nullable, `isManaged()`, `isArchived()`, `archive(Instant)`, `unarchive()`, `claimBy(Account)`, `updateDetails(...)`) e `EventRepository` (`findByIdAndOwnerIdForUpdate` com `PESSIMISTIC_WRITE`, `countByOwner_IdAndArchivedAtIsNull`, projeção de resumo para `/app`).
-- [ ] Ajustar `EventService` com `findOrganizerOf(Event): Optional<Participant>` mantendo `organizerOf(Event)` para o modo rápido.
-- [ ] Adicionar testes de repositório/migração com `ddl-auto=validate` e rodar `.\mvnw.cmd test`.
+- [x] Criar `src/main/resources/db/migration/V4__create_account_and_tokens.sql` (`account` e `account_token` com `ON DELETE CASCADE`, `uk_account_email`, `uk_account_token_hash`, `ck_account_token_type` e índice `(account_id, type, created_at)`).
+- [x] Criar `src/main/resources/db/migration/V5__add_event_owner_and_archive.sql` (`owner_id` nullable FK `ON DELETE CASCADE` indexado, `archived_at` nullable, `admin_token` nullable e `ck_event_mode_exclusive`).
+- [x] Criar pacote `account/` com `Account`, `AccountToken`, `AccountTokenType`, `AccountRepository` e `AccountTokenRepository`.
+- [x] Atualizar `Event` (`owner` lazy, `archivedAt`, `adminToken` nullable, `isManaged()`, `isArchived()`, `archive(Instant)`, `unarchive()`, `claimBy(Account)`, `updateDetails(...)`) e `EventRepository` (`findByIdAndOwnerIdForUpdate` com `PESSIMISTIC_WRITE`, `countByOwner_IdAndArchivedAtIsNull`, projeção de resumo para `/app`).
+- [x] Ajustar `EventService` com `findOrganizerOf(Event): Optional<Participant>` mantendo `organizerOf(Event)` para o modo rápido.
+- [x] Adicionar testes de repositório/migração com `ddl-auto=validate` e rodar `.\mvnw.cmd test`.
 
 ### Fase 2 — Spring Security, CSRF, Headers e Rate Limit
 
-- [ ] Adicionar `spring-boot-starter-security` e `spring-security-test` (`scope=test`) em `pom.xml`.
-- [ ] Criar `common/security/AccountPrincipal`, `AccountUserDetailsService`, `NoQueryStringCsrfTokenRequestHandler` e `SecurityConfig` (`DelegatingPasswordEncoder`, `sessionFixation().changeSessionId()`, `DeferredCsrfToken`, `permitAll` em rotas públicas/tokenizadas, `authenticated()` em `/app/**`, `headers().disable()`).
-- [ ] Configurar a ordem explícita dos filtros (`MatrixParameterRejectionFilter` → `SecurityHeadersFilter` → `RateLimitFilter` → Spring Security) e atualizar `SecurityHeadersFilter.isSensitive(...)` com `/app/`, `/login`, `/register`, `/forgot-password`, `/reset-password` e `/verify-email`.
-- [ ] Atualizar `templates/fragments/common.html` para o `CsrfToken` do Spring Security e remover `CsrfTokenManager` e `CsrfTokenInterceptor` legados (atualizando `WebConfig` e testes de CSRF).
-- [ ] Estender `RateLimitProperties` e `RateLimitFilter` com `auth-register` (5/1h), `auth-verify-resend` (5/20min), `auth-password-reset` (5/20min), `auth-login` (10/15min) e mapeamento de `/app/events/{id}/...` nas categorias existentes.
-- [ ] Validar toda a suíte existente + novos testes de filtro/CSRF/404 via `.\mvnw.cmd test`.
+- [x] Adicionar `spring-boot-starter-security` e `spring-security-test` (`scope=test`) em `pom.xml`.
+- [x] Criar `common/security/AccountPrincipal`, `AccountUserDetailsService`, `NoQueryStringCsrfTokenRequestHandler` e `SecurityConfig` (`DelegatingPasswordEncoder`, `sessionFixation().changeSessionId()`, `DeferredCsrfToken`, `permitAll` em rotas públicas/tokenizadas, `authenticated()` em `/app/**`, `headers().disable()`).
+- [x] Configurar a ordem explícita dos filtros (`SecurityHeadersFilter` → `MatrixParameterRejectionFilter` → `RateLimitFilter` → Spring Security) e atualizar `SecurityHeadersFilter.isSensitive(...)` com `/app`, `/login`, `/register`, `/forgot-password`, `/reset-password` e `/verify-email`.
+- [x] Atualizar `templates/fragments/common.html` para o `CsrfToken` do Spring Security e remover `CsrfTokenManager` e `CsrfTokenInterceptor` legados (atualizando `WebConfig` e testes de CSRF).
+- [x] Estender `RateLimitProperties` e `RateLimitFilter` com `auth-register` (5/1h), `auth-verify-resend` (5/20min), `auth-password-reset` (5/20min), `auth-login` (10/15min) e mapeamento de `/app/events/{id}/...` nas categorias existentes.
+- [x] Validar toda a suíte existente + novos testes de filtro/CSRF/404 via `.\mvnw.cmd test`.
 
 ### Fase 3 — E-mails de Auth, Proteção de Cota e Fluxos de Conta
 
-- [ ] Estender `EmailProperties` (`authDailyLimit`, padrão `50`) e `EmailQuotaGuard` (`allowAuthSend()`, `recordAuthSend()` dentro do teto global de `250/dia`).
-- [ ] Estender `LinkBuilder` (`verifyEmail(token)`, `resetPassword(token)`) e `EmailContentBuilder` (e-mails HTML + texto para verificação e reset, sem logar e-mail ou token).
-- [ ] Implementar `AccountTokenService` (`SecureRandom` 128+ bits, hash SHA-256, invalidação de tokens anteriores do mesmo tipo, travas em banco: cooldown `60s`, `3` em `20 min`, `5` em `24h` com `Clock` injetável).
-- [ ] Implementar `AccountService` (cadastro, verificação 24h, reenvio, forgot/reset 30 min com resposta neutra, atualização de nome, troca de senha e exclusão de conta em cascata com senha atual) e `AccountCleanupJob` (remove contas não confirmadas > 7 dias).
-- [ ] Criar `AuthController` (`/register`, `/verify-email`, `/verify-email/resend`, `/login`, `/forgot-password`, `/reset-password`), `AccountController` (`/app/account/**`) e templates em `templates/auth/` e `templates/app/account.html`.
-- [ ] Adicionar testes unitários e MockMvc (cooldown 60s, 3/20min, 5/24h, resposta neutra, sub-teto de 50 não bloqueando sorteios, login bloqueado sem verificação, exclusão em cascata) e rodar `.\mvnw.cmd test`.
+- [x] Estender `EmailProperties` (`authDailyLimit`, padrão `50`) e `EmailQuotaGuard` (`allowAuthSend()`, `recordAuthSend()` dentro do teto global de `250/dia`).
+- [x] Estender `LinkBuilder` (`verifyEmail(token)`, `resetPassword(token)`) e `EmailContentBuilder` (e-mails HTML + texto para verificação e reset, sem logar e-mail ou token).
+- [x] Implementar `AccountTokenService` (`SecureRandom` 128+ bits, hash SHA-256, invalidação de tokens anteriores do mesmo tipo, travas em banco: cooldown `60s`, `3` em `20 min`, `5` em `24h` com `Clock` injetável).
+- [x] Implementar `AccountService` (cadastro, verificação 24h, reenvio, forgot/reset 30 min com resposta neutra, atualização de nome, troca de senha e exclusão de conta em cascata com senha atual) e `AccountCleanupJob` (remove contas não confirmadas > 7 dias).
+- [x] Criar `AuthController` (`/register`, `/verify-email`, `/verify-email/resend`, `/login`, `/forgot-password`, `/reset-password`), `AccountController` (`/app/account/**`) e templates em `templates/auth/` e `templates/app/account.html`.
+- [x] Adicionar testes unitários e MockMvc (cooldown 60s, 3/20min, 5/24h, resposta neutra, sub-teto de 50 não bloqueando sorteios, login bloqueado sem verificação, exclusão em cascata) e rodar `.\mvnw.cmd test`.
 
 ### Fase 4 — Dashboard Multi-Evento (`/app`) e Painel Gerenciado (`/app/events/{id}`)
 
-- [ ] Evoluir `EventService`, `ParticipantService`, `ExclusionGroupService`, `DrawService` e `NotificationService` para suportar resolução por `(eventId, ownerId)` com `PESSIMISTIC_WRITE`, bloquear mutações quando `archivedAt != null`, suportar criação autenticada com teto de `20` ativos e `organizerParticipates` (`true`/`false`), `updateManagedDetails`, `archiveManaged`, `unarchiveManaged` e `claimQuickEvent` (anulando `adminToken`).
-- [ ] Extrair `AdminDashboardAssembler` compartilhado entre `AdminController` e `ManagedEventController` (`/app/events/{id}/...`), mantendo `Assignment` fora de qualquer DTO do painel.
-- [ ] Criar `DashboardController` (`/app`, `/app/events/new`, `/app/events/claim`), `templates/app/dashboard.html`, `templates/app/new-event.html` e adaptar `templates/admin/dashboard.html` para ambos os modos (ocultando "Cofre" e adaptando card do organizador no modo gerenciado).
-- [ ] Adicionar testes de serviço e MockMvc (anti-IDOR `404`, organizador fora do sorteio inclusive no `DrawService`, arquivado em somente leitura no painel com `/p/{accessToken}` ativo, `claimQuickEvent` anulando `/admin/{oldToken}` com `404`) e rodar `.\mvnw.cmd test`.
+- [x] Evoluir `EventService`, `ParticipantService`, `ExclusionGroupService`, `DrawService` e `NotificationService` para suportar resolução por `(eventId, ownerId)` com `PESSIMISTIC_WRITE`, bloquear mutações quando `archivedAt != null`, suportar criação autenticada com teto de `20` ativos e `organizerParticipates` (`true`/`false`), `updateManagedDetails`, `archiveManaged`, `unarchiveManaged` e `claimQuickEvent` (anulando `adminToken`).
+- [x] Extrair `AdminDashboardAssembler` compartilhado entre `AdminController` e `ManagedEventController` (`/app/events/{id}/...`), mantendo `Assignment` fora de qualquer DTO do painel.
+- [x] Criar `DashboardController` (`/app`, `/app/events/new`, `/app/events/claim`), `templates/app/dashboard.html`, `templates/app/new-event.html` e adaptar `templates/admin/dashboard.html` para ambos os modos (ocultando "Cofre" e adaptando card do organizador no modo gerenciado).
+- [x] Adicionar testes de serviço e MockMvc (anti-IDOR `404`, organizador fora do sorteio inclusive no `DrawService`, arquivado em somente leitura no painel com `/p/{accessToken}` ativo, `claimQuickEvent` anulando `/admin/{oldToken}` com `404`) e rodar `.\mvnw.cmd test`.
 
 ### Fase 5 — Redesign da Home (`/`) em Dois Modos e Navegação
 
-- [ ] Atualizar `EventController`: `GET /` renderiza a nova home comparativa dos 2 modos (ciente do usuário autenticado); `GET /events/new` renderiza o formulário dedicado do modo rápido (`POST /events` retorna para ele em caso de erro de validação).
-- [ ] Atualizar `templates/index.html`, criar `templates/events/new.html` (ou equivalente), atualizar `templates/fragments/common.html` (links "Entrar"/"Criar conta" ou "Meus eventos"/"Conta"/POST "Sair") e atualizar `static/css/app.css` mantendo Bento Contemporâneo, tema claro/escuro e WCAG AA.
-- [ ] Atualizar e adicionar testes MockMvc para `/`, `/events/new` e `POST /events`, rodando `.\mvnw.cmd test`.
+- [x] Atualizar `EventController`: `GET /` renderiza a nova home comparativa dos 2 modos (ciente do usuário autenticado); `GET /events/new` renderiza o formulário dedicado do modo rápido (`POST /events` retorna para ele em caso de erro de validação).
+- [x] Atualizar `templates/index.html`, criar `templates/events/new.html` (ou equivalente), atualizar `templates/fragments/common.html` (links "Entrar"/"Criar conta" ou "Meus eventos"/"Conta"/POST "Sair") e atualizar `static/css/app.css` mantendo Bento Contemporâneo, tema claro/escuro e WCAG AA.
+- [x] Atualizar e adicionar testes MockMvc para `/`, `/events/new` e `POST /events`, rodando `.\mvnw.cmd test`.
 
 ### Fase 6 — Auditoria Final, Verificação End-to-End e Documentação de Deploy
 
-- [ ] Rodar `.\mvnw.cmd test` completo e verificar `ddl-auto=validate` e ausência de N+1 no dashboard.
-- [ ] Auditar segurança (IDOR, CSRF sem query string, headers `no-store`/`no-referrer`/`noindex`, logs sem PII/tokens, rotação de sessão, travas de cota).
-- [ ] Atualizar `AGENTS.md`, `README.md` e `docs/DEPLOYMENT.md` com novas variáveis de ambiente (`EMAIL_AUTH_DAILY_LIMIT` e limites de rate limit de auth).
+- [x] Rodar `.\mvnw.cmd test` completo e verificar `ddl-auto=validate` e ausência de N+1 no dashboard.
+- [x] Auditar segurança (IDOR, CSRF sem query string, headers `no-store`/`no-referrer`/`noindex`, logs sem PII/tokens, rotação de sessão, travas de cota).
+- [x] Atualizar `AGENTS.md`, `README.md` e `docs/DEPLOYMENT.md` com novas variáveis de ambiente (`EMAIL_AUTH_DAILY_LIMIT` e limites de rate limit de auth).
 
 ---
 

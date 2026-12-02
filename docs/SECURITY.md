@@ -1,6 +1,6 @@
 # Segurança e privacidade
 
-No modo rápido em produção, o Amigo Secreto não tem login: **o link é a credencial**. Na **Fase 3 (planejada, [SPEC.md §16](SPEC.md#16-fase-3--conta-de-organizador-e-dashboard-multi-evento-planejada))**, o organizador também pode optar por conta com e-mail e senha (`spring-boot-starter-security`), mantendo os participantes sem login. Este documento descreve o modelo de ameaças, os controles implementados, os controles planejados da Fase 3, os limites conhecidos e os riscos aceitos.
+No modo rápido em produção, o Amigo Secreto não tem login: **o link é a credencial**. Na **Fase 3 ([SPEC.md §16](SPEC.md#16-fase-3--conta-de-organizador-e-dashboard-multi-evento-implementada))**, o organizador também pode optar por conta com e-mail e senha (`spring-boot-starter-security`), mantendo os participantes sem login. Este documento descreve o modelo de ameaças, os controles implementados, os limites conhecidos e os riscos aceitos.
 
 ## Modelo de ameaças
 
@@ -12,9 +12,9 @@ No modo rápido em produção, o Amigo Secreto não tem login: **o link é a cre
 | Resultado do sorteio | organizador ou terceiro vê pares indevidos | painel nunca renderiza `Assignment`; página só mostra o próprio par |
 | E-mail | abuso de cota e reputação do domínio | e-mail opcional, rate limit, chave restrita a envio |
 | Infraestrutura | container exposto ou banco acessível | só o Caddy publica portas; banco em rede privada |
-| Conta e sessão do organizador *(Fase 3 planejada)* | enumeração de contas, brute force, roubo de token de reset/verificação | hash BCrypt/Argon2, respostas neutras, token SHA-256 com validade curta e uso único, rotação de sessão no login |
-| Eventos gerenciados `/app/events/{id}` *(Fase 3 planejada)* | IDOR entre organizadores diferentes | verificação de posse (`owner_id == currentAccount.id`) retornando `404` |
-| Cota de e-mail por fluxos de auth *(Fase 3 planejada)* | rajadas de cadastro, reenvio ou reset esgotando o Brevo | limite por conta em banco (60s, 3/20min, 5/24h), rate limit por IP e sub-teto `EMAIL_AUTH_DAILY_LIMIT=50` |
+| Conta e sessão do organizador | enumeração de contas, brute force, roubo de token de reset/verificação | hash via `DelegatingPasswordEncoder` (BCrypt), respostas neutras, token SHA-256 com validade curta e uso único, rotação de sessão no login |
+| Eventos gerenciados `/app/events/{id}` | IDOR entre organizadores diferentes | verificação de posse (`owner_id == currentAccount.id`) retornando `404` |
+| Cota de e-mail por fluxos de auth | rajadas de cadastro, reenvio ou reset esgotando o Brevo | limite por conta em banco (60s, 3/20min, 5/24h), rate limit por IP e sub-teto `EMAIL_AUTH_DAILY_LIMIT=50` |
 
 A proteção é para uso real em família/trabalho e abuso casual. Não há defesa contra atacante distribuído, WAF ou comprometimento do host.
 
@@ -35,32 +35,30 @@ Toda busca por ID é escopada pelo evento (`id + eventId`). Nenhum endpoint acei
 - `/join/{inviteCode}` → evento com inscrições abertas;
 - `/p/{accessToken}` → participante e evento correspondentes.
 
-Na Fase 3 (planejada), as rotas `/app/events/{id}/**` exigem usuário autenticado com e-mail confirmado e escopam toda consulta/mutação por `(id, owner_id == currentAccount.id)`, retornando **404** caso o evento não exista ou pertença a outra conta. Ao vincular um evento rápido a uma conta (`/app/events/claim`), o `adminToken` antigo é anulado na mesma transação.
+As rotas `/app/events/{id}/**` exigem usuário autenticado com e-mail confirmado e escopam toda consulta/mutação por `(id, owner_id == currentAccount.id)`, retornando **404** caso o evento não exista ou pertença a outra conta. Ao vincular um evento rápido a uma conta (`/app/events/claim`), o `adminToken` antigo é anulado na mesma transação.
 
 O painel nunca recebe `Assignment`. A página do participante recebe apenas o próprio par e a wishlist de quem tirou.
 
 ## CSRF e sessão
 
-- **MVP/Fase 2 em produção:** não há Spring Security. O CSRF é próprio, com token de sessão e comparação em tempo constante.
-- Todo POST valida o token, inclusive remoções e ações “inofensivas”, e rejeita `_csrf` enviado na query string.
-- A sessão só é criada em respostas `GET` de páginas com formulário (`404`, `HEAD`, downloads e estáticos não alocam sessão).
+- **Autenticação e CSRF (`spring-boot-starter-security`):** protege todos os `POST`s da aplicação e gerencia login/logout das contas de organizador em `common/security/SecurityConfig`.
+- Todo POST valida o token CSRF, inclusive remoções e ações "inofensivas", e rejeita `_csrf` enviado na query string (`NoQueryStringCsrfTokenRequestHandler`, baseado em `XorCsrfTokenRequestAttributeHandler`).
+- A sessão só é criada quando necessário (`DeferredCsrfToken`: `GET` sem formulário, `404`, `HEAD`, downloads e estáticos não alocam sessão). No modo autenticado, o login rotaciona o ID de sessão (`sessionFixation().changeSessionId()`).
+- Senhas de organizador usam `PasswordEncoderFactories.createDelegatingPasswordEncoder()` (BCrypt por padrão).
+- As rotas públicas e tokenizadas (`/admin/**`, `/join/**`, `/p/**`) permanecem `permitAll` e respondem **404** para tokens inválidos; apenas `/app/**` exige autenticação e redireciona usuário anônimo para `/login`.
 - O gerenciador de sessão do Tomcat limita o total em memória (`maxActiveSessions = 5000`) com timeout de `30m`.
 - Cookie `HttpOnly`, `SameSite=Lax` e `Secure` fora do perfil `dev`.
 - `server.servlet.session.tracking-modes: cookie` remove o `;jsessionid` da URL.
 - O perfil `dev` desativa `Secure` apenas para HTTP local.
-- **Fase 3 (planejada — Spring Security):** migra CSRF e autenticação para `spring-boot-starter-security` preservando os mesmos invariantes:
-  - ordem explícita de filtros: `MatrixParameterRejectionFilter` → `SecurityHeadersFilter` → `RateLimitFilter` → `FilterChainProxy` do Spring Security (garantindo que `;` no caminho, headers de segurança e rate limit de `/login` executem antes do Spring Security);
-  - CSRF mantido com `DeferredCsrfToken` (GET sem formulário continua sem alocar sessão) e handler que rejeita `_csrf` na query string;
-  - `PasswordEncoder` forte (`DelegatingPasswordEncoder` / BCrypt) e rotação do ID de sessão no login (`sessionFixation().changeSessionId()`);
-  - rotas tokenizadas (`/admin/**`, `/join/**`, `/p/**`) permanecem `permitAll` com `404` para token inválido; apenas `/app/**` exige autenticação e redireciona anônimo para `/login`.
+- **Ordem explícita dos filtros HTTP:** `SecurityHeadersFilter` (`HIGHEST_PRECEDENCE`) → `MatrixParameterRejectionFilter` (`HIGHEST_PRECEDENCE + 5`) → `RateLimitFilter` (`HIGHEST_PRECEDENCE + 10`) → `FilterChainProxy` do Spring Security, garantindo headers de privacidade mesmo em `404`/`429`, rejeição de `;` no path e rate limit de `POST /login` antes da autenticação. Os headers padrão do Spring Security ficam desabilitados (`headers().disable()`) para evitar duplicação com `SecurityHeadersFilter`.
 
 ## Headers, cache e indexação
 
 Todas as respostas (incluindo arquivos estáticos) recebem `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` e `Permissions-Policy: camera=(), microphone=(), geolocation=()`. Rotas dinâmicas recebem adicionalmente:
 
 - `Cache-Control: no-store` e `Pragma: no-cache`;
-- `Content-Security-Policy` restritiva (`script-src 'self'`, `frame-ancestors 'none'`);
-- `X-Robots-Tag: noindex, nofollow` em `/admin/`, `/p/` e `/join/` (e, na Fase 3 planejada, também em `/app/`, `/login`, `/register`, `/forgot-password`, `/reset-password` e `/verify-email`);
+- `Content-Security-Policy` restritiva (`script-src 'self'`, `style-src 'self'`, `frame-ancestors 'none'`);
+- `X-Robots-Tag: noindex, nofollow` em `/admin/`, `/p/`, `/join/`, `/app`, `/login`, `/register`, `/forgot-password`, `/reset-password` e `/verify-email`;
 - `robots.txt` com `Disallow: /`.
 
 `MatrixParameterRejectionFilter` rejeita com `404` qualquer caminho que contenha `;` (parâmetros de matriz), impedindo discrepâncias entre o proxy de borda e o roteamento do Tomcat (como `/actuator;x`). Em seguida, `SecurityHeadersFilter` e `RateLimitFilter` normalizam o caminho em `RequestPaths` (removendo barras repetidas, segmentos `.`/`..` e percent-encoding redundante) antes de classificar a rota.
@@ -80,13 +78,13 @@ Implementado em memória por IP e categoria, em `RateLimitFilter`, com janela fi
 | `POST /admin/{adminToken}/participants/{id}/email/resend` | `email-resend` | 20 / 1 h |
 | `POST /admin/{adminToken}/participants` e `/exclusions` | `admin-write` | 40 / 10 min |
 | `POST /p/{accessToken}/wishlist` | `wishlist` | 30 / 10 min |
-| `POST /register` *(Fase 3 planejada)* | `auth-register` | 5 / 1 h |
-| `POST /verify-email/resend` *(Fase 3 planejada)* | `auth-verify-resend` | 5 / 20 min |
-| `POST /forgot-password` *(Fase 3 planejada)* | `auth-password-reset` | 5 / 20 min |
-| `POST /login` *(Fase 3 planejada)* | `auth-login` | 10 / 15 min |
-| `POST /app/events/{id}/...` *(Fase 3 planejada)* | herda `admin-write`, `draw` e `email-resend` | mesmos tetos de `/admin/**` |
+| `POST /register` | `auth-register` | 5 / 1 h |
+| `POST /verify-email/resend` | `auth-verify-resend` | 5 / 20 min |
+| `POST /forgot-password` | `auth-password-reset` | 5 / 20 min |
+| `POST /login` | `auth-login` | 10 / 15 min |
+| `POST /app/events/{id}/...` | herda `admin-write`, `draw` e `email-resend` | mesmos tetos de `/admin/**` |
 
-Além dos limites por IP, a Fase 3 (planejada) adiciona duas camadas específicas para e-mails de autenticação:
+Além dos limites por IP, duas camadas adicionais protegem os e-mails de autenticação:
 
 - **Limite por conta e tipo em banco (`account_token`):** cooldown de **60s** entre envios, máximo **3 envios em 20 minutos** e máximo **5 envios em 24 horas** para confirmação de e-mail e recuperação de senha, mantendo resposta neutra quando suprimido em rotas públicas.
 - **Sub-teto diário de autenticação (`EmailQuotaGuard`):** `EMAIL_AUTH_DAILY_LIMIT=50` em UTC, contabilizado dentro do teto global de `250/dia`, evitando que tráfego de cadastro/reset esgote a cota dos sorteios.
@@ -104,9 +102,16 @@ app:
     email-links-per-window: ${RATE_LIMIT_EMAIL_LINKS:10}
     email-resend-per-window: ${RATE_LIMIT_EMAIL_RESEND:20}
     admin-write-per-window: ${RATE_LIMIT_ADMIN_WRITE:40}
+    auth-register-per-window: ${RATE_LIMIT_AUTH_REGISTER:5}
+    auth-verify-resend-per-window: ${RATE_LIMIT_AUTH_VERIFY_RESEND:5}
+    auth-password-reset-per-window: ${RATE_LIMIT_AUTH_PASSWORD_RESET:5}
+    auth-login-per-window: ${RATE_LIMIT_AUTH_LOGIN:10}
     window: ${RATE_LIMIT_WINDOW:PT10M}
     draw-window: ${RATE_LIMIT_DRAW_WINDOW:PT1H}
     email-window: ${RATE_LIMIT_EMAIL_WINDOW:PT1H}
+    auth-register-window: ${RATE_LIMIT_AUTH_REGISTER_WINDOW:PT1H}
+    auth-email-window: ${RATE_LIMIT_AUTH_EMAIL_WINDOW:PT20M}
+    auth-login-window: ${RATE_LIMIT_AUTH_LOGIN_WINDOW:PT15M}
     max-keys: ${RATE_LIMIT_MAX_KEYS:10000}
 ```
 
@@ -146,10 +151,10 @@ Detalhes operacionais em [EMAIL.md](EMAIL.md).
 
 ## Dados e LGPD
 
-- Coletar apenas o necessário: nome, e-mail opcional do participante, wishlist e resultado; na Fase 3 (planejada), também nome, e-mail verificado e hash de senha do organizador que optar por conta.
+- Coletar apenas o necessário: nome, e-mail opcional do participante, wishlist e resultado; no modo organizador, também nome, e-mail verificado e hash de senha da conta.
 - O resultado é dado sensível no contexto da brincadeira: só o participante e quem tem o link veem.
-- Apagar o evento remove participantes, grupos, assignments e notificações em cascata. Na Fase 3 (planejada), excluir a conta do organizador apaga todos os seus eventos e tokens em cascata, e contas não confirmadas há mais de 7 dias são removidas automaticamente.
-- Tokens de verificação de e-mail e reset de senha da Fase 3 são armazenados apenas como hash **SHA-256** (nunca em texto claro).
+- Apagar o evento remove participantes, grupos, assignments e notificações em cascata. Excluir a conta do organizador apaga todos os seus eventos e tokens em cascata, e contas não confirmadas há mais de 7 dias são removidas automaticamente (`AccountCleanupJob`).
+- Tokens de verificação de e-mail e reset de senha são armazenados apenas como hash **SHA-256** (nunca em texto claro).
 - Tokens de evento/participante e `Assignment` ficam em claro no banco. Quem tem acesso direto ao banco vê tudo.
 - O IP do cliente não é persistido; existe só em memória no rate limit.
 - Backups contêm os mesmos dados e precisam da mesma proteção; mantenha cópia off-site criptografada.
@@ -171,13 +176,13 @@ Detalhes operacionais em [EMAIL.md](EMAIL.md).
 
 - Token em texto claro no banco e na URL (histórico do navegador).
 - `Assignment` em claro no banco.
-- Sem login e sem recuperação automática de link.
-- Sem hash/expiração de token e sem revogação do token individual.
+- No modo rápido, sem login e sem recuperação automática de link (mitigado pelo vínculo opcional à conta em `/app/events/claim`).
+- Sem hash/expiração nem revogação individual de token de participante/convite.
 - Sem log de auditoria para ações do organizador.
 - Rate limit em memória, sem distribuição.
-- Sessão sem rotação explícita de ID.
+- No modo rápido, a sessão anônima não passa por login (no modo conta, há rotação de ID no login via `changeSessionId()`).
 - Sem testes de concorrência no Postgres real (a suíte roda em H2).
-- Contador diário de envios avulsos de links (fora do outbox) fica em memória e reinicia com o container.
+- Contador diário de envios avulsos de links e sub-teto diário de e-mails de autenticação (`EmailQuotaGuard`) ficam em memória e reiniciam com o container (as travas por conta em `account_token` são persistidas no Postgres).
 
 ## Checklist de verificação
 
@@ -202,16 +207,19 @@ done
 
 Testes automatizados relevantes:
 
-- `SecurityHeadersFilter`/integração: headers e 404;
-- `CsrfTokenManager`/integração: POST sem token;
-- `RateLimitFilterTest`: janela, categoria, IP, IPv6, LRU e 429;
-- testes de web: painel sem `Assignment`, participante só com o próprio par, XSS escapado.
+- `SecurityHeadersFilter`/integração (`ForwardedHeadersSecurityIntegrationTest`, `SpringSecurityIntegrationTest`): headers, `noindex`, `404` em tokens/IDs inválidos;
+- `SpringSecurityIntegrationTest`: CSRF sem token e com `_csrf` na query string, redirecionamento `/app/**` -> `/login`, rotas públicas `permitAll`;
+- `SpringSecurityLoginRateLimitIntegrationTest` e `RateLimitFilterTest`: janela, categoria, IP, IPv6, LRU, `/login` antes do Spring Security e `429`;
+- `AuthAndAccountWebIntegrationTest` e `AccountTokenServiceTest`: cadastro, verificação obrigatória, resposta neutra no reset, rotação de sessão no login, travas 60s/3/5 e exclusão em cascata;
+- `ManagedEventWebIntegrationTest`: anti-IDOR `404`, arquivamento somente leitura, vínculo de evento rápido anulando `/admin/{oldToken}` e painel sem `Assignment`;
+- testes de web (`WebFlowIntegrationTest`, etc.): participante só com o próprio par, XSS escapado.
 
 ## Código relacionado
 
 - `common/TokenGenerator`, `common/LinkBuilder`
-- `common/web/CsrfTokenManager`, `common/web/CsrfTokenInterceptor`
+- `common/security/SecurityConfig`, `common/security/NoQueryStringCsrfTokenRequestHandler`, `common/security/AccountPrincipal`, `common/security/AccountUserDetailsService`, `common/security/CurrentAccountAdvice`
 - `common/web/MatrixParameterRejectionFilter`, `common/web/SecurityHeadersFilter`, `common/web/RequestPaths`
 - `common/web/RateLimitFilter`, `common/RateLimitProperties`
 - `common/web/GlobalExceptionHandler`
+- `account/AccountTokenService`, `account/AccountService`, `account/AccountCleanupJob`
 - `notification/`, `notification/EmailQuotaGuard` e `email/` para entrega, cota diária e outbox

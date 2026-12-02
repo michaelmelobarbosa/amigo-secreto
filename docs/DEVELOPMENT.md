@@ -7,7 +7,7 @@ Guia para trabalhar no código do Amigo Secreto: setup, arquitetura, convençõe
 | Item | Versão / escolha |
 | --- | --- |
 | Linguagem | Java 25 |
-| Framework | Spring Boot 4.1.2 (webmvc, data-jpa, validation, thymeleaf, actuator; na Fase 3 planejada inclui `spring-boot-starter-security` — ver [SPEC.md §16](SPEC.md#16-fase-3--conta-de-organizador-e-dashboard-multi-evento-planejada)) |
+| Framework | Spring Boot 4.1.2 (webmvc, data-jpa, validation, thymeleaf, security, actuator) — ver [SPEC.md §16](SPEC.md#16-fase-3--conta-de-organizador-e-dashboard-multi-evento-implementada) |
 | Banco | PostgreSQL 17 em dev/prod; H2 em memória nos testes |
 | Migrações | Flyway desde a V1; `ddl-auto=validate` |
 | Frontend | Thymeleaf + CSS próprio; sem SPA, sem Node no runtime |
@@ -46,18 +46,17 @@ No Linux/macOS, troque `.\mvnw.cmd` por `./mvnw`.
 ```
 br.com.michael.amigosecreto
 ├── AmigoSecretoApplication
+├── account/        conta do organizador, tokens SHA-256, auth, cleanup e perfil (/app/account)
 ├── event/          evento, painel, inscrições, convite regenerável
 ├── participant/    participantes, wishlist, primeira visualização
 ├── exclusion/      grupos de exclusão
 ├── draw/           Assignment, DrawService, CycleDrawSolver, evento pós-commit
 ├── invite/         convite público
-├── admin/          painel do organizador
-├── notification/   outbox, listener e worker de e-mail
+├── admin/          painel do organizador, DashboardController (/app), ManagedEventController e assembler compartilhado
+├── notification/   outbox, listener, worker e cota diária de e-mail
 ├── email/          porta EmailSender, adaptador Brevo, conteúdo
-└── common/         tokens, links, CSRF, headers, rate limit, erros, config
+└── common/         tokens, links, segurança (Spring Security + CSRF), headers, rate limit, erros, config
 ```
-
-> **Fase 3 (planejada, [SPEC.md §16](SPEC.md#16-fase-3--conta-de-organizador-e-dashboard-multi-evento-planejada)):** adicionará o pacote `account/` (contas de organizador, tokens de verificação/reset, dashboard multi-evento e painel `/app/events/{id}`) e `common/security/` (configuração do Spring Security).
 
 A direção é sempre **controller → service → repository**. Entidade JPA nunca é modelo de tela; as views usam `record`s/projeções.
 
@@ -127,9 +126,15 @@ Rotas principais (contrato completo em [SPEC.md §6.5](SPEC.md#65-rotas)):
 
 | Método | Rota | Ação |
 | --- | --- | --- |
-| GET | `/` | formulário de criação |
-| POST | `/events` | cria evento e organizador |
-| GET | `/admin/{adminToken}` | painel |
+| GET | `/` | tela inicial em dois modos (Rápido e Organizador) |
+| GET | `/events/new` | formulário dedicado do modo rápido |
+| POST | `/events` | cria evento rápido e organizador |
+| GET/POST | `/register`, `/login`, `/forgot-password`, `/reset-password` | autenticação da conta do organizador |
+| GET/POST | `/verify-email`, `/verify-email/resend`, `/logout` | confirmação de e-mail e encerramento de sessão |
+| GET | `/app` | dashboard multi-evento do organizador |
+| GET/POST | `/app/events/new`, `/app/events/claim`, `/app/account/**` | criação gerenciada, vínculo e configurações da conta |
+| GET/POST | `/app/events/{id}/**` | painel do evento gerenciado (edição, arquivamento, sorteio) |
+| GET | `/admin/{adminToken}` | painel do modo rápido |
 | POST | `/admin/{adminToken}/draw` | sorteia |
 | POST | `/admin/{adminToken}/redraw` | refaz |
 | POST | `/admin/{adminToken}/reopen` | reabre |
@@ -149,10 +154,11 @@ Convenções:
 
 A visão completa está em [SECURITY.md](SECURITY.md). No dia a dia:
 
-- CSRF próprio por token de sessão (`CsrfTokenManager`/`CsrfTokenInterceptor`), comparação em tempo constante.
-- `SecurityHeadersFilter` aplica `no-store`, `no-referrer`, `nosniff`, `DENY`, CSP e `X-Robots-Tag` nas rotas dinâmicas.
+- CSRF e autenticação via Spring Security (`SecurityConfig` / `NoQueryStringCsrfTokenRequestHandler`), rejeitando `_csrf` na query string e preservando `DeferredCsrfToken`.
+- `SecurityHeadersFilter` (`HIGHEST_PRECEDENCE`) → `MatrixParameterRejectionFilter` (`+5`) → `RateLimitFilter` (`+10`) → `FilterChainProxy` do Spring Security.
+- `SecurityHeadersFilter` aplica `no-store`, `no-referrer`, `nosniff`, `DENY`, CSP e `X-Robots-Tag` nas rotas dinâmicas e sensíveis.
 - `RateLimitFilter` limita POST por IP e categoria, com `429` + `Retry-After`.
-- Tokens nunca aparecem em log, erro, `toString` ou query string.
+- Tokens nunca aparecem em log, erro, `toString` ou query string; senhas usam `DelegatingPasswordEncoder` (BCrypt) e o login rotaciona o ID de sessão (`changeSessionId`).
 - `TrackingMode` é `cookie`; o `;jsessionid` não aparece na URL.
 - Cookies são `HttpOnly`, `SameSite=Lax` e `Secure` fora do perfil `dev`.
 

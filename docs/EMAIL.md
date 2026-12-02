@@ -1,6 +1,6 @@
 # E-mail transacional
 
-Para participantes, o envio do link individual por e-mail é um canal **opcional** de entrega. Ele nunca vira login, nunca substitui o token e nunca é pré-requisito para participar. Na **Fase 3 (planejada, [SPEC.md §16](SPEC.md#16-fase-3--conta-de-organizador-e-dashboard-multi-evento-planejada))**, o mesmo adaptador `EmailSender` também atende os envios diretos de **confirmação de e-mail** e **recuperação de senha** para organizadores que optarem por criar conta.
+Para participantes, o envio do link individual por e-mail é um canal **opcional** de entrega. Ele nunca vira login, nunca substitui o token e nunca é pré-requisito para participar. Na **Fase 3 ([SPEC.md §16](SPEC.md#16-fase-3--conta-de-organizador-e-dashboard-multi-evento-implementada))**, o mesmo adaptador `EmailSender` também atende os envios diretos de **confirmação de e-mail** e **recuperação de senha** para organizadores que optarem por criar conta.
 
 **Status:** ativo em produção desde 2026-11-16, validado ponta a ponta (2 notificações `SENT`, `attempts=1`, painel **Enviado**, evento de teste apagado). A chave de produção é restrita a envio (`GET /v3/account` retorna 403, o que é esperado).
 
@@ -12,7 +12,7 @@ Para participantes, o envio do link individual por e-mail é um canal **opcional
 - Um worker agendado envia com idempotência e retry.
 - O painel mostra status e permite reenviar; falha de e-mail não desfaz o sorteio.
 - O organizador também pode enviar os três links do painel sob demanda; esse envio é direto, não passa pelo outbox e não persiste o endereço digitado.
-- *(Fase 3 planejada)* Confirmação de e-mail e reset de senha da conta de organizador também são envios diretos via `EmailSender`, protegidos por limite por conta (`account_token`), limite por IP (`RateLimitFilter`) e pelo sub-teto `auth-daily-limit` no `EmailQuotaGuard`.
+- Confirmação de e-mail e reset de senha da conta de organizador também são envios diretos via `EmailSender` (`AuthEmailMailer`), protegidos por limite por conta (`account_token`), limite por IP (`RateLimitFilter`) e pelo sub-teto `auth-daily-limit` no `EmailQuotaGuard`.
 
 ## Fluxo
 
@@ -116,7 +116,7 @@ app:
     enabled: ${EMAIL_ENABLED:false}
     daily-limit: ${EMAIL_DAILY_LIMIT:250}
     event-daily-limit: ${EMAIL_EVENT_DAILY_LIMIT:100}
-    auth-daily-limit: ${EMAIL_AUTH_DAILY_LIMIT:50} # Fase 3 (planejada): sub-teto dentro de daily-limit
+    auth-daily-limit: ${EMAIL_AUTH_DAILY_LIMIT:50} # Sub-teto de auth dentro de daily-limit
     brevo:
       api-key: ${BREVO_API_KEY:}
       from-email: ${BREVO_FROM_EMAIL:no-reply@mail.barbosalabs.dev}

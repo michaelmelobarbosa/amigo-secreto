@@ -4,7 +4,7 @@ Documento de referência para o desenvolvimento: escopo, decisões, modelo de do
 
 ## 1. Visão geral
 
-Aplicação web para organizar amigo secreto com duas modalidades de uso na tela inicial: **Modo Rápido (sem login)**, com acesso imediato por links com token como já opera em produção, e **Modo Organizador (com conta)** (planejado na Fase 3, seção 16), com login do organizador por e-mail e senha para gerenciar múltiplos amigos secretos em um painel centralizado, mantendo os participantes **sem login**. Serve para uso real (família e trabalho) e como projeto de portfólio, com deploy em VPS própria.
+Aplicação web para organizar amigo secreto com duas modalidades de uso na tela inicial: **Modo Rápido (sem login)**, com acesso imediato por links com token como já opera em produção, e **Modo Organizador (com conta)** (Fase 3, seção 16), com login do organizador por e-mail e senha para gerenciar múltiplos amigos secretos em um painel centralizado, mantendo os participantes **sem login**. Serve para uso real (família e trabalho) e como projeto de portfólio, com deploy em VPS própria.
 
 **Princípios**
 
@@ -18,7 +18,7 @@ Aplicação web para organizar amigo secreto com duas modalidades de uso na tela
 | Tema | Decisão |
 | --- | --- |
 | Linguagem | Java 25 |
-| Framework | Spring Boot enxuto: `webmvc`, `data-jpa`, `validation`, `thymeleaf`. **MVP/Fase 2 em produção:** sem Spring Security (CSRF próprio). **Fase 3 (planejada, seção 16):** adota `spring-boot-starter-security` para login do organizador por e-mail e senha (hash forte BCrypt/Argon2, proteção de sessão, rotação de ID no login, CSRF integrado e autorização de `/app/**`), preservando intactas as rotas públicas tokenizadas |
+| Framework | Spring Boot enxuto: `webmvc`, `data-jpa`, `validation`, `thymeleaf`, `security`, `actuator`. Adota `spring-boot-starter-security` para login do organizador por e-mail e senha (`DelegatingPasswordEncoder`/BCrypt, rotação de ID no login, `DeferredCsrfToken` sem query string e autorização de `/app/**`), preservando intactas as rotas públicas tokenizadas em `permitAll` com `404` |
 | Frontend | Thymeleaf (renderização no servidor) + CSS próprio minimalista. Pico.css e HTMX ficam opcionais e não entraram no MVP. Sem SPA |
 | Convites | Participantes continuam **sem login** nos dois modos. No modo rápido há dois tipos de link: o link público de convite do evento (`/join/{inviteCode}`), forma principal de entrada, e o link individual de cada participante (`/p/{accessToken}`), que dá acesso ao resultado. O organizador também pode adicionar pessoas manualmente. Entrega manual (copiar/WhatsApp) e e-mail opcional (fase 2, sem virar login para participantes; seção 15) |
 | Recuperação de link | O painel sempre permite copiar o link de cada participante |
@@ -38,7 +38,7 @@ Aplicação web para organizar amigo secreto com duas modalidades de uso na tela
 
 ### Por que Spring Boot, mesmo sendo "overkill"
 
-Tecnicamente um Javalin resolveria. Spring Boot foi escolhido porque o projeto também é de portfólio e o mercado de backend Java pede Spring. A mitigação é mantê-lo enxuto: poucas dependências, sem Security, sem recursos que o projeto não precisa.
+Tecnicamente um Javalin resolveria. Spring Boot foi escolhido porque o projeto também é de portfólio e o mercado de backend Java pede Spring. A mitigação é mantê-lo enxuto: poucas dependências, Spring Security restrito às rotas `/app/**`/auth e CSRF, sem SPA nem recursos que o projeto não precisa.
 
 **Trade-offs aceitos:** mais coisas implícitas (auto-configuração, proxies) e jar maior, em troca de ecossistema, documentação e relevância profissional.
 
@@ -83,7 +83,7 @@ Assignment
 ```
 
 > A fase 2 adiciona `Participant.email` (opcional, normalizado) e a tabela `notification`; o MVP não tem e-mail.
-> A fase 3 (seção 16, planejada) adiciona `Account` e `AccountToken`, e estende `Event` com `owner` (nullable), `archivedAt` (nullable) e `adminToken` nullable com invariante exclusiva (`owner_id IS NULL` ⇔ `admin_token IS NOT NULL`), permitindo 0 ou 1 participante `organizer = true` em eventos autenticados.
+> A fase 3 (seção 16, implementada) adiciona `Account` e `AccountToken`, e estende `Event` com `owner` (nullable), `archivedAt` (nullable) e `adminToken` nullable com invariante exclusiva (`owner_id IS NULL` ⇔ `admin_token IS NOT NULL`), permitindo 0 ou 1 participante `organizer = true` em eventos autenticados.
 > `Instant` é sempre UTC no banco e no domínio; a conversão para `America/Sao_Paulo` acontece apenas na borda (DTO/template).
 
 **Regras de integridade**
@@ -374,7 +374,7 @@ Isso também deixa a fase 2 barata: `email` e `notification` são migrations nov
 10. **Deploy:** Dockerfile, Compose de produção, proxy, backup.
 11. **Portfólio:** README (o que é, como rodar, decisões de arquitetura) e documentação pública.
 12. **Fase 2 — e-mail:** coluna `email`, tabela `notification`, listener de `DrawCompletedEvent`, Brevo, conteúdo HTML/texto via `EmailContentBuilder` e testes de entrega (seção 15). **Implementado e em produção.**
-13. **Fase 3 — conta de organizador e dashboard multi-evento (planejada):** home em dois modos, login do organizador por e-mail e senha com Spring Security, verificação de e-mail, proteção em 3 camadas contra estouro de cota, dashboard `/app` com múltiplos eventos, arquivamento, edição básica, organizador opcional no sorteio e vínculo de evento rápido existente (seção 16).
+13. **Fase 3 — conta de organizador e dashboard multi-evento (implementada):** home em dois modos, login do organizador por e-mail e senha com Spring Security, verificação de e-mail, proteção em 3 camadas contra estouro de cota, dashboard `/app` com múltiplos eventos, arquivamento, edição básica, organizador opcional no sorteio e vínculo de evento rápido existente (seção 16).
 
 ## 13. Pontos em aberto
 
@@ -403,6 +403,7 @@ porque contêm dados de infraestrutura. Ver [`DEPLOYMENT.md`](DEPLOYMENT.md) e
 - 2026-11-17: redesign de UI (tema escuro, ícones de presente e tabelas responsivas, além de ajustes nas ações do painel) aplicado e validado em produção no deploy `ded2e4b`, sem migração de schema.
 - 2026-11-18: refatoração do frontend para identidade Bento Contemporâneo com cápsulas táteis (tema claro/escuro com alternador no cabeçalho sem flash de carregamento, `@layer` em CSS nativo e contraste WCAG AA, home com proposta de valor, fluxo sequencial no painel com cofre e lista de participantes recolhíveis e cadastro manual independente, cortina de revelação + guarda do próprio link na página do participante, confirmações em `<dialog>` acessível e harmonização visual de e-mails e erro 429).
 - 2026-12-01: especificada a Fase 3 (conta de organizador e dashboard multi-evento, seção 16): home remodelada destacando os dois modos (rápido sem login direto em `/events/new` vs. conta com login); login apenas para o organizador por e-mail + senha com `spring-boot-starter-security` (participantes seguem 100% sem login); confirmação obrigatória de e-mail; proteção em 3 camadas contra estouro de cota de e-mail (por conta/tipo: cooldown 60s, 3 em 20 min e 5 em 24h com resposta neutra; por IP em `RateLimitFilter`; sub-teto `EMAIL_AUTH_DAILY_LIMIT=50` em `EmailQuotaGuard`); dashboard `/app` multi-evento com arquivamento, edição básica, opção de organizador não participar do sorteio e vínculo de evento rápido existente (anulando o `adminToken` antigo).
+- 2026-12-01: **Fase 3 implementada e verificada na branch `dev`** (Flyway V4–V5, `spring-boot-starter-security`, pacote `account/`, dashboard `/app` e painel `/app/events/{id}`, home em dois modos em `/` + `/events/new`, variáveis `EMAIL_AUTH_DAILY_LIMIT` e `RATE_LIMIT_AUTH_*` integradas ao Compose de produção e 219 testes passando).
 
 ## 15. Fase 2 — e-mail (implementado)
 
@@ -441,11 +442,11 @@ A fase 2 está implementada: o e-mail é um canal **opcional** de entrega do lin
 
 - Telefone como identidade ou canal no MVP. WhatsApp Cloud API é pago para mensagens utility iniciadas pelo negócio (o free tier cobre apenas service messages), exige conta business, número, opt-in, template aprovado e meio de pagamento. Telegram é grátis, mas exige que cada pessoa inicie o bot. SMS é pago. O caminho do MVP continua sendo o `wa.me` manual.
 
-## 16. Fase 3 — conta de organizador e dashboard multi-evento (planejada)
+## 16. Fase 3 — conta de organizador e dashboard multi-evento (implementada)
 
-Plano faseado e checklist de implementação/handoff: [`PHASE3_PLAN.md`](PHASE3_PLAN.md).
+Plano faseado e checklist de implementação: [`PHASE3_PLAN.md`](PHASE3_PLAN.md).
 
-Esta seção especifica a evolução planejada para oferecer **dois modos explícitos** de criação e gestão de amigo secreto, preservando integralmente o modo rápido atual em produção.
+Esta seção especifica os **dois modos explícitos** de criação e gestão de amigo secreto, preservando integralmente o modo rápido atual em produção.
 
 ### Princípios e convivência dos dois modos
 
