@@ -11,15 +11,18 @@ public record EmailProperties(
         String replyTo,
         Brevo brevo,
         int dailyLimit,
-        int eventDailyLimit) {
+        int eventDailyLimit,
+        int authDailyLimit) {
 
     public static final int DEFAULT_DAILY_LIMIT = 250;
     public static final int DEFAULT_EVENT_DAILY_LIMIT = 100;
+    public static final int DEFAULT_AUTH_DAILY_LIMIT = 50;
 
     @ConstructorBinding
     public EmailProperties {
         dailyLimit = dailyLimit > 0 ? dailyLimit : DEFAULT_DAILY_LIMIT;
         eventDailyLimit = eventDailyLimit > 0 ? eventDailyLimit : DEFAULT_EVENT_DAILY_LIMIT;
+        authDailyLimit = authDailyLimit > 0 ? authDailyLimit : DEFAULT_AUTH_DAILY_LIMIT;
     }
 
     public EmailProperties(
@@ -35,7 +38,27 @@ public record EmailProperties(
                 replyTo,
                 brevo,
                 DEFAULT_DAILY_LIMIT,
-                DEFAULT_EVENT_DAILY_LIMIT);
+                DEFAULT_EVENT_DAILY_LIMIT,
+                DEFAULT_AUTH_DAILY_LIMIT);
+    }
+
+    public EmailProperties(
+            boolean enabled,
+            String fromEmail,
+            String fromName,
+            String replyTo,
+            Brevo brevo,
+            int dailyLimit,
+            int eventDailyLimit) {
+        this(
+                enabled,
+                fromEmail,
+                fromName,
+                replyTo,
+                brevo,
+                dailyLimit,
+                eventDailyLimit,
+                DEFAULT_AUTH_DAILY_LIMIT);
     }
 
     public record Brevo(String apiKey, boolean sandbox) {

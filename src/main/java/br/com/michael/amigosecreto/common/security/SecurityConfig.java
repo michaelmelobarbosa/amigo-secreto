@@ -2,6 +2,7 @@ package br.com.michael.amigosecreto.common.security;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
@@ -41,6 +42,12 @@ public class SecurityConfig {
                         .usernameParameter("email")
                         .passwordParameter("password")
                         .defaultSuccessUrl("/app", false)
+                        .failureHandler((request, response, exception) -> {
+                            String target = exception instanceof DisabledException
+                                    ? "/login?unverified"
+                                    : "/login?error";
+                            response.sendRedirect(request.getContextPath() + target);
+                        })
                         .permitAll())
                 .logout(logout -> logout
                         .logoutUrl("/logout")

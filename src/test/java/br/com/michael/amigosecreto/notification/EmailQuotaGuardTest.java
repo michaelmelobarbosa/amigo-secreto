@@ -85,6 +85,44 @@ class EmailQuotaGuardTest {
         assertThat(guard.allowSend(eventId)).isTrue();
     }
 
+    @Test
+    void enforcesAuthDailyLimitWithoutBlockingDrawQuotaAndCountsInsideGlobalLimit() {
+        EmailProperties properties = new EmailProperties(
+                true,
+                "no-reply@example.test",
+                "Amigo Secreto",
+                null,
+                new EmailProperties.Brevo("key", true),
+                5,
+                4,
+                2);
+        EmailQuotaGuard guard = new EmailQuotaGuard(properties, repository, clock);
+        UUID eventId = UUID.randomUUID();
+
+        when(repository.countByStatusAndSentAtGreaterThanEqual(
+                eq(NotificationStatus.SENT), any()))
+                .thenReturn(2L);
+        when(repository.countByParticipant_Event_IdAndStatusAndSentAtGreaterThanEqual(
+                eq(eventId), eq(NotificationStatus.SENT), any()))
+                .thenReturn(0L);
+
+        assertThat(guard.allowAuthSend()).isTrue();
+        guard.recordAuthSend();
+        assertThat(guard.allowAuthSend()).isTrue();
+        guard.recordAuthSend();
+
+        // Auth atingiu 2/2 (sub-teto), mas o global é 4/5 (2 outbox + 2 auth): sorteio ainda envia 1.
+        assertThat(guard.allowAuthSend()).isFalse();
+        assertThat(guard.allowSend(eventId)).isTrue();
+
+        guard.recordDirectSend(eventId);
+        // Global chegou a 5/5 (2 outbox + 2 auth + 1 direto).
+        assertThat(guard.allowSend(eventId)).isFalse();
+
+        clock.advance(Duration.ofHours(10));
+        assertThat(guard.allowAuthSend()).isTrue();
+    }
+
     private static final class MutableClock extends Clock {
 
         private Instant instant;

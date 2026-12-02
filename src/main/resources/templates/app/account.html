@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/common :: head('Minha conta')}"></head>
+<body>
+<header th:replace="~{fragments/common :: nav('')}"></header>
+
+<main class="container content" id="conteudo">
+    <div class="card-header-stack">
+        <p class="eyebrow">Conta do organizador</p>
+        <h1>Configurações da conta</h1>
+        <p class="muted" th:text="${accountEmail}">organizador@exemplo.com</p>
+    </div>
+
+    <div class="alert alert-success" role="status" th:if="${message}" th:text="${message}"></div>
+
+    <section class="card" aria-labelledby="profile-heading">
+        <h2 id="profile-heading">Nome de exibição</h2>
+        <p class="muted">Usado como sugestão ao criar novos eventos na sua conta.</p>
+
+        <form th:action="@{/app/account/profile}" th:object="${profileForm}" method="post" novalidate>
+            <div th:replace="~{fragments/common :: csrf}"></div>
+            <div class="field">
+                <label for="profile-name">Nome</label>
+                <input id="profile-name" type="text" th:field="*{name}" maxlength="80" required autocomplete="name"
+                       th:attr="aria-invalid=${#fields.hasErrors('name') ? 'true' : null},aria-describedby=${#fields.hasErrors('name') ? 'profile-name-error' : null}">
+                <p class="field-error" id="profile-name-error"
+                   th:if="${#fields.hasErrors('name')}" th:errors="*{name}">Erro no nome</p>
+            </div>
+            <button class="button" type="submit">Salvar nome</button>
+        </form>
+    </section>
+
+    <section class="card" aria-labelledby="password-heading">
+        <h2 id="password-heading">Alterar senha</h2>
+        <div class="alert alert-error" role="alert" th:if="${passwordError}" th:text="${passwordError}"></div>
+
+        <form th:action="@{/app/account/password}" th:object="${passwordForm}" method="post" novalidate>
+            <div th:replace="~{fragments/common :: csrf}"></div>
+            <div class="field">
+                <label for="current-password">Senha atual</label>
+                <input id="current-password" type="password" th:field="*{currentPassword}" maxlength="128"
+                       required autocomplete="current-password"
+                       th:attr="aria-invalid=${#fields.hasErrors('currentPassword') ? 'true' : null},aria-describedby=${#fields.hasErrors('currentPassword') ? 'current-password-error' : null}">
+                <p class="field-error" id="current-password-error"
+                   th:if="${#fields.hasErrors('currentPassword')}" th:errors="*{currentPassword}">Erro</p>
+            </div>
+            <div class="field">
+                <label for="new-password">Nova senha</label>
+                <input id="new-password" type="password" th:field="*{newPassword}" minlength="8" maxlength="128"
+                       required autocomplete="new-password"
+                       th:attr="aria-invalid=${#fields.hasErrors('newPassword') ? 'true' : null},aria-describedby=${#fields.hasErrors('newPassword') ? 'new-password-error' : null}">
+                <p class="field-error" id="new-password-error"
+                   th:if="${#fields.hasErrors('newPassword')}" th:errors="*{newPassword}">Erro</p>
+            </div>
+            <button class="button" type="submit">Atualizar senha</button>
+        </form>
+    </section>
+
+    <section class="card" aria-labelledby="delete-heading">
+        <h2 id="delete-heading">Excluir conta</h2>
+        <p class="muted">Esta ação é definitiva: apaga sua conta, todos os eventos gerenciados por ela, participantes e resultados do sorteio.</p>
+        <div class="alert alert-error" role="alert" th:if="${deleteError}" th:text="${deleteError}"></div>
+
+        <form th:action="@{/app/account/delete}" th:object="${deleteForm}" method="post" novalidate>
+            <div th:replace="~{fragments/common :: csrf}"></div>
+            <div class="field">
+                <label for="delete-password">Confirme com sua senha atual</label>
+                <input id="delete-password" type="password" th:field="*{currentPassword}" maxlength="128"
+                       required autocomplete="current-password"
+                       th:attr="aria-invalid=${#fields.hasErrors('currentPassword') ? 'true' : null},aria-describedby=${#fields.hasErrors('currentPassword') ? 'delete-password-error' : null}">
+                <p class="field-error" id="delete-password-error"
+                   th:if="${#fields.hasErrors('currentPassword')}" th:errors="*{currentPassword}">Erro</p>
+            </div>
+            <button class="button danger" type="submit">Excluir minha conta definitivamente</button>
+        </form>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/common :: footer}"></footer>
+<div th:replace="~{fragments/common :: scripts}"></div>
+</body>
+</html>

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/common :: head('Confirmação de e-mail')}"></head>
+<body>
+<header th:replace="~{fragments/common :: nav('')}"></header>
+
+<main class="container content" id="conteudo">
+    <section class="notice ticket-card" aria-labelledby="verify-heading">
+        <div th:if="${verified}">
+            <div class="ticket-header">
+                <span class="eyebrow-pill">
+                    <span th:replace="~{fragments/icons :: iconCheck}"></span>
+                    <span>E-mail confirmado</span>
+                </span>
+                <h1 id="verify-heading">Conta ativada com sucesso</h1>
+                <p class="muted">Seu endereço de e-mail foi confirmado. Agora você já pode acessar o painel do organizador.</p>
+            </div>
+            <a class="button button-lg button-block" th:href="@{/login}">Ir para o login</a>
+        </div>
+
+        <div th:unless="${verified}">
+            <div class="ticket-header">
+                <span class="eyebrow-pill">
+                    <span th:replace="~{fragments/icons :: iconAlert}"></span>
+                    <span>Link inválido ou expirado</span>
+                </span>
+                <h1 id="verify-heading">Não foi possível confirmar o e-mail</h1>
+                <p class="muted">Este link pode ter expirado (24 horas) ou já ter sido utilizado. Solicite um novo link abaixo.</p>
+            </div>
+
+            <form th:action="@{/verify-email/resend}" th:object="${resendForm}" method="post" novalidate>
+                <div th:replace="~{fragments/common :: csrf}"></div>
+                <div class="field">
+                    <label for="verify-resend-email">E-mail cadastrado</label>
+                    <input id="verify-resend-email" type="email" th:field="*{email}" maxlength="254"
+                           placeholder="voce@exemplo.com" required autocomplete="email">
+                </div>
+                <button class="button button-lg button-block" type="submit">Reenviar link de confirmação</button>
+            </form>
+        </div>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/common :: footer}"></footer>
+<div th:replace="~{fragments/common :: scripts}"></div>
+</body>
+</html>

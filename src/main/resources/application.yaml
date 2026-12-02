@@ -29,6 +29,7 @@ app:
     worker-delay: ${EMAIL_WORKER_DELAY:30000}
     daily-limit: ${EMAIL_DAILY_LIMIT:250}
     event-daily-limit: ${EMAIL_EVENT_DAILY_LIMIT:100}
+    auth-daily-limit: ${EMAIL_AUTH_DAILY_LIMIT:50}
     brevo:
       api-key: ${BREVO_API_KEY:}
       sandbox: ${BREVO_SANDBOX:true}
