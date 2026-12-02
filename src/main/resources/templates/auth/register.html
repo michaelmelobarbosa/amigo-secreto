@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/common :: head('Criar conta de organizador')}"></head>
+<body>
+<header th:replace="~{fragments/common :: nav('')}"></header>
+
+<main class="container content" id="conteudo">
+    <section class="notice ticket-card" aria-labelledby="register-heading">
+        <div class="ticket-header">
+            <span class="eyebrow-pill">
+                <span th:replace="~{fragments/icons :: iconUsers}"></span>
+                <span>Modo Organizador</span>
+            </span>
+            <h1 id="register-heading">Criar conta de organizador</h1>
+            <p class="muted">Gerencie vários amigos secretos em um único painel, edite detalhes e arquive eventos passados. Participantes continuam sem login.</p>
+        </div>
+
+        <div class="alert alert-error" role="alert" data-validation-summary
+             th:if="${#fields.hasErrors('form.*')}">
+            <strong>Confira os campos destacados abaixo</strong> antes de continuar.
+        </div>
+
+        <form th:action="@{/register}" th:object="${form}" method="post" novalidate>
+            <div th:replace="~{fragments/common :: csrf}"></div>
+
+            <div class="field">
+                <label for="register-name">Seu nome</label>
+                <input id="register-name" type="text" th:field="*{name}" maxlength="80"
+                       placeholder="Como você prefere ser exibido" required autocomplete="name"
+                       th:attr="aria-invalid=${#fields.hasErrors('name') ? 'true' : null},aria-describedby=${#fields.hasErrors('name') ? 'register-name-error' : null}">
+                <p class="field-error" id="register-name-error"
+                   th:if="${#fields.hasErrors('name')}" th:errors="*{name}">Erro no nome</p>
+            </div>
+
+            <div class="field">
+                <label for="register-email">E-mail</label>
+                <input id="register-email" type="email" th:field="*{email}" maxlength="254"
+                       placeholder="voce@exemplo.com" required autocomplete="email"
+                       th:attr="aria-invalid=${#fields.hasErrors('email') ? 'true' : null},aria-describedby=${#fields.hasErrors('email') ? 'register-email-error' : null}">
+                <p class="field-hint muted">Enviaremos um link de confirmação válido por 24 horas.</p>
+                <p class="field-error" id="register-email-error"
+                   th:if="${#fields.hasErrors('email')}" th:errors="*{email}">Erro no e-mail</p>
+            </div>
+
+            <div class="field">
+                <label for="register-password">Senha</label>
+                <input id="register-password" type="password" th:field="*{password}" minlength="8" maxlength="128"
+                       placeholder="Mínimo de 8 caracteres" required autocomplete="new-password"
+                       th:attr="aria-invalid=${#fields.hasErrors('password') ? 'true' : null},aria-describedby=${#fields.hasErrors('password') ? 'register-password-error' : null}">
+                <p class="field-error" id="register-password-error"
+                   th:if="${#fields.hasErrors('password')}" th:errors="*{password}">Erro na senha</p>
+            </div>
+
+            <button class="button button-lg button-block" type="submit">Criar conta</button>
+            <p class="form-footnote muted">Já tem conta? <a th:href="@{/login}">Entrar</a></p>
+        </form>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/common :: footer}"></footer>
+<div th:replace="~{fragments/common :: scripts}"></div>
+</body>
+</html>

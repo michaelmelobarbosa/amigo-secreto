@@ -4,29 +4,30 @@ Documento de referência para o desenvolvimento: escopo, decisões, modelo de do
 
 ## 1. Visão geral
 
-Aplicação web para organizar amigo secreto, sem login, com acesso por links com token. Serve para uso real (família e trabalho) e como projeto de portfólio, com deploy em VPS própria.
+Aplicação web para organizar amigo secreto com duas modalidades de uso na tela inicial: **Modo Rápido (sem login)**, com acesso imediato por links com token como já opera em produção, e **Modo Organizador (com conta)** (Fase 3, seção 16), com login do organizador por e-mail e senha para gerenciar múltiplos amigos secretos em um painel centralizado, mantendo os participantes **sem login**. Serve para uso real (família e trabalho) e como projeto de portfólio, com deploy em VPS própria.
 
 **Princípios**
 
 - Simplicidade: poucas telas, nenhuma SPA.
-- Privacidade: o resultado do sorteio só aparece para quem tirou. O organizador também participa sem ver o resultado dos outros.
-- Segurança por token: links longos e aleatórios, sem IDs sequenciais expostos.
+- Privacidade: o resultado do sorteio só aparece para quem tirou. O organizador nunca vê quem tirou quem.
+- Flexibilidade sem atrito: participantes não precisam criar conta em nenhum dos dois modos; o organizador escolhe entre criação rápida por link ou conta centralizada.
+- Segurança por token e posse: links longos e aleatórios no modo rápido; sessão autenticada e verificação estrita de posse (`404` anti-IDOR) no modo organizador.
 
 ## 2. Decisões fechadas
 
 | Tema | Decisão |
 | --- | --- |
 | Linguagem | Java 25 |
-| Framework | Spring Boot enxuto: `webmvc`, `data-jpa`, `validation`, `thymeleaf`. Sem Spring Security |
+| Framework | Spring Boot enxuto: `webmvc`, `data-jpa`, `validation`, `thymeleaf`, `security`, `actuator`. Adota `spring-boot-starter-security` para login do organizador por e-mail e senha (`DelegatingPasswordEncoder`/BCrypt, rotação de ID no login, `DeferredCsrfToken` sem query string e autorização de `/app/**`), preservando intactas as rotas públicas tokenizadas em `permitAll` com `404` |
 | Frontend | Thymeleaf (renderização no servidor) + CSS próprio minimalista. Pico.css e HTMX ficam opcionais e não entraram no MVP. Sem SPA |
-| Convites | Sem login, dois tipos de link: o link público de convite do evento (`/join/{inviteCode}`), forma principal de entrada, e o link individual de cada participante (`/p/{accessToken}`), que dá acesso ao resultado. O organizador também pode adicionar pessoas manualmente. **MVP sem e-mail:** a entrega é manual (copiar/WhatsApp). E-mail é fase 2, opcional e sem virar login (seção 15) |
+| Convites | Participantes continuam **sem login** nos dois modos. No modo rápido há dois tipos de link: o link público de convite do evento (`/join/{inviteCode}`), forma principal de entrada, e o link individual de cada participante (`/p/{accessToken}`), que dá acesso ao resultado. O organizador também pode adicionar pessoas manualmente. Entrega manual (copiar/WhatsApp) e e-mail opcional (fase 2, sem virar login para participantes; seção 15) |
 | Recuperação de link | O painel sempre permite copiar o link de cada participante |
 | Preparação para e-mail | `LinkBuilder` com `app.base-url` e `DrawCompletedEvent` após o commit desde o MVP. Sem coluna `email`, tabela de notificação, provider ou template no MVP (seção 15) |
 | Telefone/WhatsApp | Fora do MVP. WhatsApp Cloud API e SMS são pagos para envio iniciado pelo negócio; Telegram só como ideia futura. O MVP usa o `wa.me` manual |
 | Restrições de sorteio | Grupos de exclusão cadastrados pelo admin (casais, famílias, setores) |
 | Tipo de sorteio | Ciclo único: ninguém tira quem lhe tirou (sem troca direta) |
 | Refazer sorteio | No MVP: refazer (mantém os links) e reabrir para editar |
-| Admin | Também participa do sorteio, com dois links separados (painel e página de participante) |
+| Admin | No modo rápido, o organizador sempre participa do sorteio (dois links separados: painel e participante). Na Fase 3 (modo autenticado), o organizador escolhe na criação se participa ou não do sorteio |
 | Exclusão de evento | O organizador pode apagar o evento com confirmação. A cascata remove participantes, grupos e `Assignment`; ação irreversível |
 | Wishlist | Texto livre por participante, no MVP, editável antes e depois do sorteio |
 | Banco | PostgreSQL em dev e produção (Docker Compose). H2 apenas nos testes |
@@ -37,7 +38,7 @@ Aplicação web para organizar amigo secreto, sem login, com acesso por links co
 
 ### Por que Spring Boot, mesmo sendo "overkill"
 
-Tecnicamente um Javalin resolveria. Spring Boot foi escolhido porque o projeto também é de portfólio e o mercado de backend Java pede Spring. A mitigação é mantê-lo enxuto: poucas dependências, sem Security, sem recursos que o projeto não precisa.
+Tecnicamente um Javalin resolveria. Spring Boot foi escolhido porque o projeto também é de portfólio e o mercado de backend Java pede Spring. A mitigação é mantê-lo enxuto: poucas dependências, Spring Security restrito às rotas `/app/**`/auth e CSRF, sem SPA nem recursos que o projeto não precisa.
 
 **Trade-offs aceitos:** mais coisas implícitas (auto-configuração, proxies) e jar maior, em troca de ecossistema, documentação e relevância profissional.
 
@@ -82,6 +83,7 @@ Assignment
 ```
 
 > A fase 2 adiciona `Participant.email` (opcional, normalizado) e a tabela `notification`; o MVP não tem e-mail.
+> A fase 3 (seção 16, implementada) adiciona `Account` e `AccountToken`, e estende `Event` com `owner` (nullable), `archivedAt` (nullable) e `adminToken` nullable com invariante exclusiva (`owner_id IS NULL` ⇔ `admin_token IS NOT NULL`), permitindo 0 ou 1 participante `organizer = true` em eventos autenticados.
 > `Instant` é sempre UTC no banco e no domínio; a conversão para `America/Sao_Paulo` acontece apenas na borda (DTO/template).
 
 **Regras de integridade**
@@ -372,6 +374,7 @@ Isso também deixa a fase 2 barata: `email` e `notification` são migrations nov
 10. **Deploy:** Dockerfile, Compose de produção, proxy, backup.
 11. **Portfólio:** README (o que é, como rodar, decisões de arquitetura) e documentação pública.
 12. **Fase 2 — e-mail:** coluna `email`, tabela `notification`, listener de `DrawCompletedEvent`, Brevo, conteúdo HTML/texto via `EmailContentBuilder` e testes de entrega (seção 15). **Implementado e em produção.**
+13. **Fase 3 — conta de organizador e dashboard multi-evento (implementada):** home em dois modos, login do organizador por e-mail e senha com Spring Security, verificação de e-mail, proteção em 3 camadas contra estouro de cota, dashboard `/app` com múltiplos eventos, arquivamento, edição básica, organizador opcional no sorteio e vínculo de evento rápido existente (seção 16).
 
 ## 13. Pontos em aberto
 
@@ -399,6 +402,8 @@ porque contêm dados de infraestrutura. Ver [`DEPLOYMENT.md`](DEPLOYMENT.md) e
 - 2026-11-16: e-mail real ligado e validado ponta a ponta em produção: chave restrita a envio, `.env` com `EMAIL_ENABLED=true`/`BREVO_SANDBOX=false`, 2 notificações `SENT` (`attempts=1`), painel **Enviado**, zero erros e evento de teste apagado. SPF publicado e rate limit dos endpoints de e-mail em produção no mesmo dia, com validação live (10×403 + 11º 429).
 - 2026-11-17: redesign de UI (tema escuro, ícones de presente e tabelas responsivas, além de ajustes nas ações do painel) aplicado e validado em produção no deploy `ded2e4b`, sem migração de schema.
 - 2026-11-18: refatoração do frontend para identidade Bento Contemporâneo com cápsulas táteis (tema claro/escuro com alternador no cabeçalho sem flash de carregamento, `@layer` em CSS nativo e contraste WCAG AA, home com proposta de valor, fluxo sequencial no painel com cofre e lista de participantes recolhíveis e cadastro manual independente, cortina de revelação + guarda do próprio link na página do participante, confirmações em `<dialog>` acessível e harmonização visual de e-mails e erro 429).
+- 2026-12-01: especificada a Fase 3 (conta de organizador e dashboard multi-evento, seção 16): home remodelada destacando os dois modos (rápido sem login direto em `/events/new` vs. conta com login); login apenas para o organizador por e-mail + senha com `spring-boot-starter-security` (participantes seguem 100% sem login); confirmação obrigatória de e-mail; proteção em 3 camadas contra estouro de cota de e-mail (por conta/tipo: cooldown 60s, 3 em 20 min e 5 em 24h com resposta neutra; por IP em `RateLimitFilter`; sub-teto `EMAIL_AUTH_DAILY_LIMIT=50` em `EmailQuotaGuard`); dashboard `/app` multi-evento com arquivamento, edição básica, opção de organizador não participar do sorteio e vínculo de evento rápido existente (anulando o `adminToken` antigo).
+- 2026-12-01: **Fase 3 implementada e verificada na branch `dev`** (Flyway V4–V5, `spring-boot-starter-security`, pacote `account/`, dashboard `/app` e painel `/app/events/{id}`, home em dois modos em `/` + `/events/new`, variáveis `EMAIL_AUTH_DAILY_LIMIT` e `RATE_LIMIT_AUTH_*` integradas ao Compose de produção e 219 testes passando).
 
 ## 15. Fase 2 — e-mail (implementado)
 
@@ -436,3 +441,115 @@ A fase 2 está implementada: o e-mail é um canal **opcional** de entrega do lin
 ### O que não entra
 
 - Telefone como identidade ou canal no MVP. WhatsApp Cloud API é pago para mensagens utility iniciadas pelo negócio (o free tier cobre apenas service messages), exige conta business, número, opt-in, template aprovado e meio de pagamento. Telegram é grátis, mas exige que cada pessoa inicie o bot. SMS é pago. O caminho do MVP continua sendo o `wa.me` manual.
+
+## 16. Fase 3 — conta de organizador e dashboard multi-evento (implementada)
+
+Plano faseado e checklist de implementação: [`PHASE3_PLAN.md`](PHASE3_PLAN.md).
+
+Esta seção especifica os **dois modos explícitos** de criação e gestão de amigo secreto, preservando integralmente o modo rápido atual em produção.
+
+### Princípios e convivência dos dois modos
+
+- **Home em dois modos (`GET /`):** apresenta dois cards/banners comparativos com o mesmo destaque visual, deixando explícita a escolha e as vantagens de cada modalidade:
+  1. **Amigo Secreto Rápido (`Sem login`):** para criar um grupo avulso em segundos, sem senha nem cadastro, com acesso por link secreto (`adm_...`). O CTA direciona diretamente para `GET /events/new`, que exibe o formulário limpo de criação rápida (`POST /events` → `/admin/{adminToken}`).
+  2. **Conta de Organizador (`Vários eventos e mais controle`):** para organizar múltiplos amigos secretos em um painel único, sem risco de perder links de admin, com arquivamento e edição de eventos. Os CTAs direcionam para `/register` e `/login` (ou diretamente para `/app` quando o organizador já estiver autenticado).
+- **Participantes continuam sem login nos dois modos:** a entrada pelo convite (`/join/{inviteCode}`) e a visualização do resultado (`/p/{accessToken}`) não mudam e nunca exigem criação de conta ou senha.
+- **Convivência exclusiva por evento:** todo `Event` pertence a exatamente um modo — rápido (`owner_id IS NULL` e `admin_token IS NOT NULL`) ou autenticado (`owner_id IS NOT NULL` e `admin_token IS NULL`). Um evento autenticado nunca é acessível via `/admin/{adminToken}`.
+
+### Modelo de domínio e migrações Flyway
+
+- **`V4__create_account_and_tokens.sql`:**
+  - `account(id UUID PK, name VARCHAR(80) NOT NULL, email VARCHAR(254) NOT NULL, password_hash VARCHAR(255) NOT NULL, email_verified_at TIMESTAMP WITH TIME ZONE, created_at TIMESTAMP WITH TIME ZONE NOT NULL, updated_at TIMESTAMP WITH TIME ZONE NOT NULL)` com `CONSTRAINT uk_account_email UNIQUE (email)`.
+  - `account_token(id UUID PK, account_id UUID NOT NULL, type VARCHAR(30) NOT NULL, token_hash VARCHAR(64) NOT NULL, expires_at TIMESTAMP WITH TIME ZONE NOT NULL, used_at TIMESTAMP WITH TIME ZONE, created_at TIMESTAMP WITH TIME ZONE NOT NULL)` com `FK (account_id) REFERENCES account(id) ON DELETE CASCADE`, `CONSTRAINT uk_account_token_hash UNIQUE (token_hash)`, `CONSTRAINT ck_account_token_type CHECK (type IN ('EMAIL_VERIFY', 'PASSWORD_RESET'))` e índice `(account_id, type, created_at)`.
+- **`V5__add_event_owner_and_archive.sql`:**
+  - `event.owner_id UUID` nullable com `FK REFERENCES account(id) ON DELETE CASCADE` e índice `idx_event_owner(owner_id)`.
+  - `event.archived_at TIMESTAMP WITH TIME ZONE` nullable.
+  - `event.admin_token` alterado para nullable (mantendo unicidade para valores não nulos).
+  - `CONSTRAINT ck_event_mode_exclusive CHECK ((owner_id IS NULL AND admin_token IS NOT NULL) OR (owner_id IS NOT NULL AND admin_token IS NULL))`.
+- **Invariante de organizador participante:**
+  - Evento rápido (`owner_id IS NULL`): exatamente 1 participante com `organizer = true`, criado com o evento e não removível.
+  - Evento autenticado (`owner_id IS NOT NULL`): **0 ou 1** participante com `organizer = true`, definido na criação pelo checkbox *"Quero participar do sorteio"* (marcado por padrão; se desmarcado, o organizador gerencia o evento sem entrar no sorteio). Quando presente, o participante organizador continua não removível.
+
+### Regras de conta e autenticação
+
+- **Dependência e arquitetura:** adota `spring-boot-starter-security` (e `spring-security-test` em testes) para autenticação por formulário, `PasswordEncoder` (`DelegatingPasswordEncoder` / BCrypt), rotação de ID de sessão no login (`changeSessionId`), CSRF integrado (sem aceitar `_csrf` na query string) e autorização das rotas `/app/**`. A configuração fica em `common/security/` e as regras de conta no pacote `account/`.
+- **Cadastro (`GET/POST /register`):** nome (obrigatório, até 80 chars), e-mail (obrigatório, normalizado `trim + lowercase`, máximo 254 chars, único) e senha (obrigatória, 8 a 128 chars).
+- **Confirmação obrigatória de e-mail (`GET /verify-email`, `POST /verify-email/resend`):**
+  - Contas recém-criadas nascem com `email_verified_at = null` e não podem acessar `/app`. Ao tentar logar sem confirmar, a tela orienta a confirmação e oferece o reenvio.
+  - O token de confirmação tem 128+ bits (`SecureRandom`), é persistido apenas como hash **SHA-256** (64 chars hex) em `account_token`, tem validade de **24 horas** e uso único (`used_at`). Reemitir invalida os tokens anteriores ainda não usados do mesmo tipo.
+- **Login (`GET/POST /login`) e Logout (`POST /logout`):**
+  - Erro genérico (*"E-mail ou senha inválidos"*) para credenciais incorretas ou conta inexistente (sem enumeração).
+  - Logout exclusivamente via `POST` protegido por CSRF.
+- **Recuperação de senha (`GET/POST /forgot-password`, `GET/POST /reset-password`):**
+  - Sempre exibe resposta neutra (*"Se o e-mail estiver cadastrado e elegível, enviaremos as instruções"*), inclusive quando a conta não existe, não está confirmada ou atingiu o limite de reenvio.
+  - Token de reset tem 128+ bits, armazenado apenas como hash **SHA-256**, validade de **30 minutos** e uso único. Redefinir a senha marca o token como usado e invalida demais tokens ativos de reset da conta.
+- **Limpeza de contas não confirmadas:** job agendado (`AccountCleanupJob`) remove contas com `email_verified_at IS NULL` criadas há mais de **7 dias**.
+- **Minha conta (`/app/account`):** permite alterar o nome de exibição, alterar a senha (exigindo a senha atual) e **excluir a conta** (exigindo confirmação com a senha atual e removendo eventos vinculados em cascata — LGPD).
+
+### Proteção em 3 camadas para cota de e-mail e abuso de autenticação
+
+Para proteger a cota diária do provedor (Brevo, 300/dia) contra cliques repetidos ou abuso em fluxos públicos:
+
+1. **Camada 1 — Limite por conta e tipo (persistido em `account_token`):**
+   - **Cooldown:** mínimo de **60 segundos** entre dois envios do mesmo tipo (`EMAIL_VERIFY` ou `PASSWORD_RESET`) para a mesma conta;
+   - **Janela curta:** máximo de **3 envios em 20 minutos** por `(account_id, type)`;
+   - **Teto diário por conta:** máximo de **5 envios em 24 horas** por `(account_id, type)`.
+   - Quando bloqueado nos endpoints públicos (`/forgot-password`, `/verify-email/resend`), o envio é suprimido silenciosamente e a resposta na interface permanece neutra.
+2. **Camada 2 — Limite por IP (`RateLimitFilter`):**
+   - `POST /register` (`auth-register`): **5 / 1 h**;
+   - `POST /verify-email/resend` (`auth-verify-resend`): **5 / 20 min**;
+   - `POST /forgot-password` (`auth-password-reset`): **5 / 20 min**;
+   - `POST /login` (`auth-login`): **10 / 15 min**;
+   - As rotas autenticadas `/app/events/{id}/**` herdam exatamente as mesmas categorias de rate limit de `/admin/{adminToken}/**` (escrita, sorteio/refazer e reenvio de e-mail).
+3. **Camada 3 — Sub-teto diário para e-mails de autenticação (`EmailQuotaGuard`):**
+   - Novo sub-teto `app.email.auth-daily-limit` (`EMAIL_AUTH_DAILY_LIMIT=50` em UTC), contabilizado dentro do teto global de `250/dia`, garantindo que rajadas de cadastro/reset nunca consumam a cota dos sorteios em andamento.
+
+### Dashboard do organizador (`/app`) e painel gerenciado (`/app/events/{id}`)
+
+- **Listagem multi-evento (`GET /app`):** exibe os eventos do organizador logado separados em **Ativos** (`archivedAt == null`) e **Arquivados** (`archivedAt != null`), mostrando nome, data, status (`Inscrições abertas`, `Inscrições encerradas`, `Sorteio realizado`, `Arquivado`), total de participantes e progresso de visualizações (`X de N`).
+- **Teto por conta:** cada conta pode manter até **20 eventos ativos** simultaneamente (eventos arquivados não contam para esse limite, ou contam com teto separado ao desarquivar).
+- **Criar evento autenticado (`GET/POST /app/events/new`):** nome, data (opcional), valor sugerido (opcional), checkbox *"Quero participar do sorteio"* (marcado por padrão) e nome de exibição como participante (pré-preenchido com o nome da conta).
+- **Painel gerenciado (`/app/events/{id}`):** oferece todas as ações de gestão de convite, participantes, restrições, sorteio, refazer, reabrir, envio/reenvio de e-mail e exclusão do evento, com as diferenças próprias do modo autenticado:
+  - **Sem `adminToken` na URL** e **sem o card "Cofre / Guarde o link do painel"** (acesso garantido pela conta);
+  - Quando o organizador optar por não participar, o card do link individual do organizador não é exibido;
+  - **Editar dados básicos (`POST /app/events/{id}/edit`):** altera nome, data e valor sugerido enquanto o evento não estiver arquivado;
+  - **Arquivar e desarquivar (`POST /app/events/{id}/archive`, `POST /app/events/{id}/unarchive`):** arquivar encerra inscrições e bloqueia qualquer mutação no painel (inclusive adicionar/remover participante, restrições, sortear, refazer, reabrir e editar). Participantes que já possuem `/p/{accessToken}` continuam conseguindo visualizar o resultado normalmente;
+  - **Vincular evento rápido existente (`POST /app/events/claim`):** permite colar a URL completa ou o token `adm_...` de um evento criado sem login. Dentro de uma transação com `PESSIMISTIC_WRITE` (validando o teto de 20 eventos ativos e que o evento não está vinculado), transfere `owner_id` para a conta autenticada e **anula `admin_token`**, invalidando permanentemente o acesso antigo por `/admin/{adminToken}`.
+- **Autorização e privacidade:** todas as rotas `/app/events/{id}/**` verificam posse (`event.owner_id == currentAccount.id`) e respondem **`404`** caso o ID não exista ou pertença a outra conta (anti-IDOR). O painel autenticado continua **nunca** consultando nem exibindo `Assignment`.
+
+### Rotas da Fase 3
+
+| Método | Rota | Descrição |
+| --- | --- | --- |
+| GET | `/` | Tela inicial comparativa com os dois modos |
+| GET | `/events/new` | Formulário dedicado de criação rápida sem login |
+| POST | `/events` | Cria evento rápido (inalterado) |
+| GET/POST | `/register` | Cadastro de conta de organizador |
+| GET | `/verify-email` | Confirma e-mail pelo token |
+| POST | `/verify-email/resend` | Reenvia e-mail de confirmação |
+| GET/POST | `/login` | Autenticação do organizador |
+| POST | `/logout` | Encerra a sessão (CSRF obrigatório) |
+| GET/POST | `/forgot-password` | Solicita recuperação de senha |
+| GET/POST | `/reset-password` | Redefine senha pelo token |
+| GET | `/app` | Dashboard multi-evento do organizador |
+| GET/POST | `/app/events/new` | Cria evento vinculado à conta |
+| POST | `/app/events/claim` | Vincula evento rápido (`adm_...`) à conta e anula o `adminToken` |
+| GET | `/app/events/{id}` | Painel do evento gerenciado |
+| POST | `/app/events/{id}/edit` | Edita nome, data e valor sugerido |
+| POST | `/app/events/{id}/archive` | Arquiva o evento (somente leitura no painel) |
+| POST | `/app/events/{id}/unarchive` | Desarquiva o evento |
+| POST | `/app/events/{id}/participants` | Adiciona participante |
+| POST | `/app/events/{id}/participants/{participantId}/delete` | Remove participante |
+| POST | `/app/events/{id}/participants/{participantId}/email/resend` | Reenvia e-mail do resultado |
+| POST | `/app/events/{id}/exclusions` | Cria grupo de exclusão |
+| POST | `/app/events/{id}/exclusions/{groupId}/delete` | Remove grupo de exclusão |
+| POST | `/app/events/{id}/draw` | Executa o sorteio |
+| POST | `/app/events/{id}/redraw` | Refaz o sorteio |
+| POST | `/app/events/{id}/reopen` | Reabre o evento |
+| POST | `/app/events/{id}/registration` | Abre ou fecha inscrições |
+| POST | `/app/events/{id}/invite/regenerate` | Regenera o `inviteCode` |
+| POST | `/app/events/{id}/delete` | Apaga o evento em cascata |
+| GET | `/app/account` | Configurações da conta |
+| POST | `/app/account/profile` | Atualiza nome da conta |
+| POST | `/app/account/password` | Altera senha da conta |
+| POST | `/app/account/delete` | Exclui a conta e eventos em cascata |

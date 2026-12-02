@@ -5,39 +5,56 @@
 <header th:replace="~{fragments/common :: nav(${event.eventName})}"></header>
 
 <main class="container content" id="conteudo">
-    <div class="alert alert-success" role="status" th:if="${created}">
+    <div class="alert alert-success" role="status" th:if="${!managedMode and created != null and created}">
         <strong>Evento criado com sucesso.</strong> Salve o link do painel logo abaixo — ele é a única forma de voltar a gerenciar o grupo.
     </div>
     <div class="alert alert-success" role="status" th:if="${message}" th:text="${message}"></div>
     <div class="alert alert-error" role="alert" th:if="${error}" th:text="${error}"></div>
     <div class="alert alert-error" role="alert" data-validation-summary
-         th:if="${#fields.hasErrors('sendLinksForm.*') or #fields.hasErrors('addParticipantForm.*') or #fields.hasErrors('exclusionGroupForm.*')}">
+         th:if="${#fields.hasErrors('addParticipantForm.*') or #fields.hasErrors('exclusionGroupForm.*') or (!managedMode and #fields.hasErrors('sendLinksForm.*')) or (managedMode and #fields.hasErrors('editEventForm.*'))}">
         <strong>Não foi possível concluir a ação.</strong> Confira o campo destacado abaixo para corrigir e tentar novamente.
+    </div>
+    <div class="alert alert-warning" role="status" th:if="${managedMode and event.archived}">
+        <strong>Evento arquivado.</strong> O painel está em modo somente leitura e novas inscrições estão fechadas. Participantes que já possuem link individual continuam vendo o resultado normalmente.
     </div>
 
     <section class="card dashboard-hero">
         <div class="section-heading">
             <div>
-                <p class="eyebrow">Painel de gestão</p>
+                <p class="eyebrow" th:text="${managedMode ? 'Evento gerenciado' : 'Painel de gestão'}">Painel de gestão</p>
                 <h1 th:text="${event.eventName}">Família</h1>
             </div>
             <div class="hero-status-actions">
+                <a class="button secondary button-sm" th:if="${managedMode}" th:href="@{/app}">Meus eventos</a>
                 <span class="badge"
-                      th:classappend="${event.drawn ? ' badge-success' : (event.registrationOpen ? ' badge-success' : ' badge-warning')}"
+                      th:classappend="${event.archived ? ' badge-neutral' : (event.drawn ? ' badge-success' : (event.registrationOpen ? ' badge-success' : ' badge-warning'))}"
                       th:text="${event.statusLabel}">Inscrições abertas</span>
                 <form th:if="${event.canEdit}"
-                      th:action="@{/admin/{token}/registration(token=${adminToken})}" method="post"
+                      th:action="@{${actionBasePath} + '/registration'}" method="post"
                       th:attr="data-confirm-title=${event.registrationOpen ? 'Pausar novas inscrições?' : null},data-confirm=${event.registrationOpen ? 'Quem abrir o link de convite verá que as inscrições estão encerradas até você reabri-las.' : null},data-confirm-cta=${event.registrationOpen ? 'Encerrar inscrições' : null}">
                     <div th:replace="~{fragments/common :: csrf}"></div>
                     <input type="hidden" name="open" th:value="${!event.registrationOpen}">
                     <button class="button secondary button-sm" type="submit"
                             th:text="${event.registrationOpen ? 'Encerrar inscrições' : 'Abrir inscrições'}">Encerrar inscrições</button>
                 </form>
+                <form th:if="${managedMode and !event.archived}"
+                      th:action="@{${actionBasePath} + '/archive'}" method="post"
+                      data-confirm-title="Arquivar este evento?"
+                      data-confirm="O evento entra em modo somente leitura no painel e as inscrições são encerradas. Os participantes ainda poderão consultar o resultado."
+                      data-confirm-cta="Arquivar">
+                    <div th:replace="~{fragments/common :: csrf}"></div>
+                    <button class="button secondary button-sm" type="submit">Arquivar</button>
+                </form>
+                <form th:if="${managedMode and event.archived}"
+                      th:action="@{${actionBasePath} + '/unarchive'}" method="post">
+                    <div th:replace="~{fragments/common :: csrf}"></div>
+                    <button class="button secondary button-sm" type="submit">Desarquivar</button>
+                </form>
             </div>
         </div>
 
         <ol class="stepper" aria-label="Etapas de organização">
-            <li class="step-item is-current" data-step-vault aria-current="step">
+            <li class="step-item is-current" data-step-vault aria-current="step" th:if="${!managedMode}">
                 <span class="step-num">1</span>
                 <div>
                     <strong>Guardar acesso</strong>
@@ -96,6 +113,7 @@
     </section>
 
     <details class="card vault-card" id="organizer-access" open data-access-vault
+             th:if="${!managedMode}"
              th:classappend="${created} ? ' is-highlighted' : ''"
              th:attr="data-force-open=${#fields.hasErrors('sendLinksForm.*') or (created != null and created)} ? 'true' : null">
         <summary class="vault-summary">
@@ -212,6 +230,85 @@
         </div>
     </details>
 
+    <section class="card" id="managed-organizer-link" th:if="${managedMode and event.organizerParticipating}">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">Sua participação</p>
+                <h2>Seu link como participante</h2>
+            </div>
+            <span class="badge badge-neutral">Sua página</span>
+        </div>
+        <p class="muted">Mostra somente o seu resultado individual e sua própria lista de desejos.</p>
+        <div class="url-box">
+            <code th:text="${links.organizerUrl}">/p/...</code>
+        </div>
+        <div class="row-actions">
+            <button class="button secondary icon-button" type="button" th:attr="data-copy=${links.organizerUrl}"
+                    aria-label="Copiar seu link de participante" title="Copiar seu link de participante">
+                <span th:replace="~{fragments/icons :: iconCopy}"></span>
+                <span th:replace="~{fragments/icons :: iconCheck}"></span>
+            </button>
+            <a class="button secondary icon-button" th:href="${links.organizerWhatsappUrl}"
+               target="_blank" rel="noopener noreferrer"
+               aria-label="Enviar seu link de participante pelo WhatsApp"
+               title="Enviar seu link de participante pelo WhatsApp">
+                <span th:replace="~{fragments/icons :: iconWhatsapp}"></span>
+            </a>
+            <a class="button secondary button-sm" th:href="${links.organizerUrl}"
+               target="_blank" rel="noopener noreferrer">
+                <span>Abrir minha página</span>
+                <span th:replace="~{fragments/icons :: iconExternal}"></span>
+            </a>
+        </div>
+    </section>
+
+    <details class="card vault-card" id="edit-event-card"
+             th:if="${managedMode and !event.archived}"
+             th:attr="open=${#fields.hasErrors('editEventForm.*')} ? 'open' : null">
+        <summary class="vault-summary">
+            <div>
+                <p class="eyebrow">Detalhes do evento</p>
+                <h2>Editar nome, data e valor</h2>
+            </div>
+            <div class="vault-summary-right">
+                <span class="vault-chevron" aria-hidden="true"></span>
+            </div>
+        </summary>
+        <div class="vault-body">
+            <form th:action="@{${actionBasePath} + '/edit'}" th:object="${editEventForm}" method="post" novalidate>
+                <div th:replace="~{fragments/common :: csrf}"></div>
+                <div class="field">
+                    <label for="edit-event-name">Nome do evento</label>
+                    <input id="edit-event-name" type="text" th:field="*{name}" maxlength="80" required
+                           th:attr="aria-invalid=${#fields.hasErrors('name') ? 'true' : null},aria-describedby=${#fields.hasErrors('name') ? 'edit-event-name-error' : null}">
+                    <p class="field-error" id="edit-event-name-error"
+                       th:if="${#fields.hasErrors('name')}" th:errors="*{name}">Erro no nome</p>
+                </div>
+                <div class="field-grid-2">
+                    <div class="field">
+                        <label for="edit-event-date">Data do evento <span class="optional-tag">opcional</span></label>
+                        <input id="edit-event-date" type="date" th:field="*{eventDate}"
+                               th:attr="aria-invalid=${#fields.hasErrors('eventDate') ? 'true' : null},aria-describedby=${#fields.hasErrors('eventDate') ? 'edit-event-date-error' : null}">
+                        <p class="field-error" id="edit-event-date-error"
+                           th:if="${#fields.hasErrors('eventDate')}" th:errors="*{eventDate}">Erro na data</p>
+                    </div>
+                    <div class="field">
+                        <label for="edit-event-value">Valor sugerido <span class="optional-tag">opcional</span></label>
+                        <div class="input-prefix-wrap">
+                            <span class="input-prefix" aria-hidden="true">R$</span>
+                            <input id="edit-event-value" type="number" th:field="*{suggestedValue}"
+                                   min="0" step="0.01" inputmode="decimal" placeholder="50,00"
+                                   th:attr="aria-invalid=${#fields.hasErrors('suggestedValue') ? 'true' : null},aria-describedby=${#fields.hasErrors('suggestedValue') ? 'edit-event-value-error' : null}">
+                        </div>
+                        <p class="field-error" id="edit-event-value-error"
+                           th:if="${#fields.hasErrors('suggestedValue')}" th:errors="*{suggestedValue}">Erro no valor</p>
+                    </div>
+                </div>
+                <button class="button" type="submit">Salvar alterações</button>
+            </form>
+        </div>
+    </details>
+
     <section class="card draw-bento" id="drawn-card" th:if="${event.drawn}">
         <div class="section-heading">
             <div>
@@ -230,8 +327,8 @@
                 </div>
             </div>
 
-            <div class="row-actions">
-                <form th:action="@{/admin/{token}/redraw(token=${adminToken})}" method="post"
+            <div class="row-actions" th:if="${event.canRedrawOrReopen}">
+                <form th:action="@{${actionBasePath} + '/redraw'}" method="post"
                       data-confirm-title="Refazer o sorteio?"
                       data-confirm="Todos os resultados atuais serão descartados e novos pares serão gerados nos mesmos links."
                       data-confirm-cta="Refazer sorteio"
@@ -239,7 +336,7 @@
                     <div th:replace="~{fragments/common :: csrf}"></div>
                     <button class="button" type="submit">Refazer sorteio</button>
                 </form>
-                <form th:action="@{/admin/{token}/reopen(token=${adminToken})}" method="post"
+                <form th:action="@{${actionBasePath} + '/reopen'}" method="post"
                       data-confirm-title="Reabrir evento para edição?"
                       data-confirm="Os resultados atuais serão descartados para permitir adicionar ou remover participantes e restrições."
                       data-confirm-cta="Reabrir e editar">
@@ -282,8 +379,8 @@
             </button>
         </div>
 
-        <div class="card-footer-inline">
-            <form th:action="@{/admin/{token}/invite/regenerate(token=${adminToken})}" method="post"
+        <div class="card-footer-inline" th:if="${event.canRegenerateInvite}">
+            <form th:action="@{${actionBasePath} + '/invite/regenerate'}" method="post"
                   data-confirm-title="Gerar novo link de convite?"
                   data-confirm="O código de convite atual deixará de funcionar imediatamente. Os links individuais de quem já entrou continuam válidos."
                   data-confirm-cta="Gerar novo código">
@@ -369,7 +466,7 @@
                         <td data-label="Ações">
                             <div class="row-actions">
                                 <form class="resend-email-form" th:if="${row.canResendEmail}"
-                                      th:action="@{/admin/{token}/participants/{id}/email/resend(token=${adminToken},id=${row.id})}"
+                                      th:action="@{${actionBasePath} + '/participants/' + ${row.id} + '/email/resend'}"
                                       method="post"
                                       data-confirm-title="Reenviar e-mail?"
                                       data-confirm="Um novo aviso com o link individual será colocado na fila de envio para este participante."
@@ -378,7 +475,7 @@
                                     <button class="button secondary button-sm" type="submit">Reenviar</button>
                                 </form>
                                 <form th:if="${row.canRemove}"
-                                      th:action="@{/admin/{token}/participants/{id}/delete(token=${adminToken},id=${row.id})}"
+                                      th:action="@{${actionBasePath} + '/participants/' + ${row.id} + '/delete'}"
                                       method="post"
                                       data-confirm-title="Remover participante?"
                                       th:attr="data-confirm=|Remover ${row.name} do evento?|"
@@ -412,7 +509,7 @@
 
         <div th:if="${event.canAddParticipant}">
             <p class="muted subsection-desc">Prefira compartilhar o link de convite; use este formulário para cadastrar quem não puder se inscrever sozinho.</p>
-            <form th:action="@{/admin/{token}/participants(token=${adminToken})}" th:object="${addParticipantForm}" method="post" novalidate>
+            <form th:action="@{${actionBasePath} + '/participants'}" th:object="${addParticipantForm}" method="post" novalidate>
                 <div th:replace="~{fragments/common :: csrf}"></div>
                 <div class="field-grid-2">
                     <div class="field">
@@ -466,7 +563,7 @@
                 <div class="exclusion-card-head">
                     <h3 th:text="${group.label == null or #strings.isEmpty(#strings.trim(group.label)) ? 'Grupo sem nome' : group.label}">Família</h3>
                     <form th:if="${event.canManageExclusions}"
-                          th:action="@{/admin/{token}/exclusions/{id}/delete(token=${adminToken},id=${group.id})}"
+                          th:action="@{${actionBasePath} + '/exclusions/' + ${group.id} + '/delete'}"
                           method="post"
                           data-confirm-title="Remover restrição?"
                           data-confirm="Remover este grupo de restrição?"
@@ -487,7 +584,7 @@
             <h3>Criar nova restrição</h3>
             <p class="muted" th:if="${event.participants.size() &lt; 2}">Adicione pelo menos mais uma pessoa ao evento para montar um grupo de restrição.</p>
             <form th:if="${event.participants.size() &gt;= 2}"
-                  th:action="@{/admin/{token}/exclusions(token=${adminToken})}"
+                  th:action="@{${actionBasePath} + '/exclusions'}"
                   th:object="${exclusionGroupForm}"
                   method="post" novalidate>
                 <div th:replace="~{fragments/common :: csrf}"></div>
@@ -556,7 +653,7 @@
                     <span th:replace="~{fragments/icons :: iconSparkles}"></span>
                     <span th:text="${event.exclusionGroups.isEmpty() ? 'Requisitos atendidos! Nenhum grupo de restrição ativo no momento.' : 'Requisitos atendidos! ' + event.exclusionGroups.size() + ' grupo(s) de restrição será(ão) respeitado(s).'}">Requisitos atendidos!</span>
                 </div>
-                <form th:action="@{/admin/{token}/draw(token=${adminToken})}"
+                <form th:action="@{${actionBasePath} + '/draw'}"
                       method="post"
                       data-confirm-title="Realizar o Sorteio agora?"
                       th:attr="data-confirm=${event.exclusionGroups.isEmpty() ? 'Nenhum grupo de restrição foi cadastrado. As inscrições públicas serão fechadas automaticamente e o resultado ficará visível apenas para cada participante.' : event.exclusionGroups.size() + ' grupo(s) de restrição ativo(s). As inscrições públicas serão fechadas automaticamente e o resultado ficará visível apenas para cada participante.'}"
@@ -579,7 +676,7 @@
                 <h2>Apagar evento</h2>
                 <p class="muted">Remove permanentemente participantes, restrições, resultados e histórico de envio. Esta operação não pode ser desfeita.</p>
             </div>
-            <form th:action="@{/admin/{token}/delete(token=${adminToken})}" method="post"
+            <form th:action="@{${actionBasePath} + '/delete'}" method="post"
                   data-confirm-title="Apagar evento permanentemente?"
                   data-confirm="Todos os participantes, restrições e resultados serão removidos sem possibilidade de recuperação."
                   data-confirm-cta="Sim, apagar evento"
@@ -591,7 +688,7 @@
     </section>
 </main>
 
-<dialog id="leave-links-dialog" class="confirm-dialog" aria-labelledby="leave-links-title">
+<dialog id="leave-links-dialog" class="confirm-dialog" aria-labelledby="leave-links-title" th:if="${!managedMode}">
     <h2 id="leave-links-title">Sair sem salvar os links?</h2>
     <p>
         Se você ainda não copiou ou baixou os links, vai perder o acesso a este painel.

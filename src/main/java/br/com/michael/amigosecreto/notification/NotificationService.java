@@ -100,6 +100,21 @@ public class NotificationService {
     public void resendForParticipant(Event event, UUID participantId) {
         Event locked = eventRepository.findByIdForUpdate(event.getId())
                 .orElseThrow(() -> new NotFoundException(EVENT_NOT_FOUND));
+        performResend(locked, participantId);
+    }
+
+    @Transactional
+    public void resendForParticipantByOwner(UUID eventId, UUID ownerId, UUID participantId) {
+        Event locked = eventRepository.findByIdAndOwnerIdForUpdate(eventId, ownerId)
+                .orElseThrow(() -> new NotFoundException(EVENT_NOT_FOUND));
+        performResend(locked, participantId);
+    }
+
+    private void performResend(Event locked, UUID participantId) {
+        if (locked.isArchived()) {
+            throw new RuleViolationException(
+                    "Eventos arquivados não podem ser alterados. Desarquive primeiro.");
+        }
         if (locked.getStatus() != EventStatus.DRAWN || locked.getDrawCount() <= 0) {
             throw new RuleViolationException("O sorteio ainda não foi realizado.");
         }

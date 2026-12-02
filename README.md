@@ -1,13 +1,15 @@
 # Amigo Secreto
 
-Aplicação web para organizar amigo secreto **sem login**, com acesso por links que carregam tokens. Feita para uso real (família e trabalho) e como projeto de portfólio, com deploy em VPS própria.
+Aplicação web para organizar amigo secreto em **dois modos**: **modo rápido sem login** (acesso por links que carregam tokens) e **conta opcional de organizador** com dashboard multi-evento (`/app`) — mantendo os participantes 100% sem login em ambos os modos. Feita para uso real (família e trabalho) e como projeto de portfólio, com deploy em VPS própria.
 
-**Status:** em produção em `https://amigo-secreto.barbosalabs.dev` desde 2026-11-15. MVP completo, e-mail transacional ativo desde 2026-11-16 e interface renovada em 2026-11-17. **164 testes** passando.
+**Status:** em produção em `https://amigo-secreto.barbosalabs.dev` desde 2026-11-15 (e-mail transacional ativo desde 2026-11-16 e interface Bento Contemporâneo em 2026-11-18). A **Fase 3** (conta de organizador, `spring-boot-starter-security`, dashboard multi-evento e home em dois modos) está implementada na branch `dev`. **219 testes** passando.
 
 ## Funcionalidades
 
-- Criação de evento com três links: painel do organizador, página do organizador como participante e convite.
-- Entrada por convite público (`/join/{inviteCode}`) ou adição manual pelo painel.
+- **Home em dois modos (`GET /`):** modo rápido sem login (`GET /events/new`) e modo organizador com conta (`/register`, `/login`, `/app`).
+- **Modo Rápido:** criação de evento sem cadastro com três links: painel do organizador (`/admin/{adminToken}`), página do organizador como participante e convite.
+- **Modo Organizador:** conta por e-mail e senha com confirmação obrigatória de e-mail (`/verify-email`), recuperação de senha (`/forgot-password`, `/reset-password`), dashboard multi-evento (`/app`) para até **20 eventos ativos**, opção de gerenciar sem participar do sorteio, edição de dados básicos, arquivamento/desarquivamento (preservando acesso dos participantes em `/p/{accessToken}`), vínculo de evento rápido existente (anulando o `adminToken` antigo) e página de conta (`/app/account`) com exclusão LGPD em cascata.
+- Entrada por convite público (`/join/{inviteCode}`) ou adição manual pelo painel — participantes nunca precisam de login.
 - Teto de 100 participantes, com lock no evento para não furar o limite em concorrência.
 - Wishlist por participante, editável antes e depois do sorteio.
 - Grupos de exclusão (casais, famílias, setores) que nunca podem se tirar.
@@ -20,11 +22,12 @@ Aplicação web para organizar amigo secreto **sem login**, com acesso por links
 
 ## Segurança e privacidade
 
-- Sem login: **o link é a credencial**. Quem tem o link vê o resultado daquele participante.
-- Tokens de 128 bits com `SecureRandom`, prefixos distintos (`adm_`, `inv_`, `p_`) e índices únicos.
-- Token inválido retorna **404**, sem confirmar existência.
-- CSRF próprio por token de sessão em todos os POSTs (não há Spring Security).
-- Rate limiting em memória por IP em criação, convite, sorteio, wishlist e endpoints de e-mail, com `429` + `Retry-After`.
+- **Dois modelos de acesso para o organizador:** no modo rápido, **o link é a credencial** (`adm_` com 128 bits); no modo conta, autenticação por e-mail + senha com `spring-boot-starter-security` (`DelegatingPasswordEncoder`/BCrypt), confirmação obrigatória de e-mail e rotação de ID de sessão no login (`changeSessionId`). Participantes seguem sempre por link individual (`p_`), sem login.
+- Tokens públicos de 128 bits com `SecureRandom`, prefixos distintos (`adm_`, `inv_`, `p_`) e índices únicos; tokens de verificação de e-mail e reset de senha armazenados apenas como hash **SHA-256** com validade curta e uso único.
+- Token inválido e acesso cruzado a evento gerenciado (`/app/events/{id}`) retornam **404**, sem confirmar existência (anti-IDOR).
+- Proteção CSRF do Spring Security em todos os POSTs com `DeferredCsrfToken` (GET sem formulário não aloca sessão) e rejeição explícita de `_csrf` na query string.
+- Rate limiting em memória por IP em criação, convite, sorteio, wishlist, endpoints de e-mail e fluxos de autenticação (`POST /register`, `/verify-email/resend`, `/forgot-password`, `/login`, `/app/events/{id}/...`), com `429` + `Retry-After`.
+- Proteção em 3 camadas contra estouro de cota de e-mail: travas por conta em banco (`60s` / `3 em 20min` / `5 em 24h`), rate limit por IP e sub-teto diário `EMAIL_AUTH_DAILY_LIMIT=50` dentro do teto global de `250/dia`.
 - Cookie de sessão `HttpOnly` + `SameSite=Lax`; `Secure` por padrão. A sessão é **só por cookie**, sem `;jsessionid` na URL.
 - Rotas sensíveis com `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, CSP, `X-Frame-Options`, `X-Content-Type-Options` e `X-Robots-Tag`.
 - `robots.txt` bloqueia indexação.
@@ -34,8 +37,8 @@ O modelo de ameaças, os limites e os riscos aceitos estão em [docs/SECURITY.md
 
 ## Stack
 
-- **Java 25** + **Spring Boot 4.1.2** (webmvc, data-jpa, validation, thymeleaf, actuator)
-- **Flyway** desde a V1; `ddl-auto=validate` (nunca `update`)
+- **Java 25** + **Spring Boot 4.1.2** (webmvc, data-jpa, validation, thymeleaf, security, actuator)
+- **Flyway** desde a V1 (V1–V5); `ddl-auto=validate` (nunca `update`)
 - **PostgreSQL** em dev/prod; **H2** apenas nos testes
 - Thymeleaf + CSS próprio, sem SPA
 - Brevo (API transacional) para e-mail opcional
@@ -75,7 +78,7 @@ Pré-requisitos: **JDK 25** e **Docker** (para o Postgres). No Windows, use `.\m
    .\mvnw.cmd -DskipTests package
    ```
 
-Variáveis principais: `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `APP_BASE_URL`, `SESSION_COOKIE_SECURE`, as de e-mail (`EMAIL_ENABLED`, `BREVO_API_KEY`, `BREVO_FROM_EMAIL`, `BREVO_SANDBOX`) e `RATE_LIMIT_*`. No deploy, também `APP_IMAGE`, `APP_TAG` e `EDGE_NETWORK`. Veja [`.env.example`](.env.example) e [`.env.prod.example`](.env.prod.example).
+Variáveis principais: `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `APP_BASE_URL`, `SESSION_COOKIE_SECURE`, as de e-mail (`EMAIL_ENABLED`, `EMAIL_DAILY_LIMIT`, `EMAIL_EVENT_DAILY_LIMIT`, `EMAIL_AUTH_DAILY_LIMIT`, `BREVO_API_KEY`, `BREVO_FROM_EMAIL`, `BREVO_SANDBOX`) e `RATE_LIMIT_*` (incluindo `RATE_LIMIT_AUTH_*`). No deploy, também `APP_IMAGE`, `APP_TAG` e `EDGE_NETWORK`. Veja [`.env.example`](.env.example) e [`.env.prod.example`](.env.prod.example).
 
 ### Habilitar e-mail localmente
 
@@ -111,15 +114,16 @@ O evento tem dois estados: `OPEN` e `DRAWN`.
 
 ```
 src/main/java/br/com/michael/amigosecreto/
+├── account/        Account, AccountToken, AccountService, AccountTokenService, AuthController, AccountController
 ├── event/          Event, EventRepository, EventService, EventController
 ├── participant/    Participant, ParticipantRepository, ParticipantService, ParticipantController
 ├── exclusion/      ExclusionGroup, ExclusionGroupService, ExclusionGroupRepository
 ├── draw/           Assignment, AssignmentRepository, DrawService, CycleDrawSolver
 ├── invite/         InviteService, JoinController
-├── notification/   Notification, NotificationService, listener, worker
+├── notification/   Notification, NotificationService, EmailQuotaGuard, listener, worker
 ├── email/          EmailSender, BrevoEmailSender, EmailContentBuilder
-├── admin/          AdminController
-└── common/         tokens, links, CSRF, headers, rate limit, erros, configuração
+├── admin/          AdminController, DashboardController, ManagedEventController, AdminDashboardAssembler
+└── common/         tokens, links, segurança (Spring Security + CSRF), headers, rate limit, erros, config
 ```
 
 A direção é controller → service → repository. Entidades JPA não viram modelo de tela; as telas usam `record`s. Detalhes de código, convenções e testes em [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
@@ -138,8 +142,8 @@ A app não publica portas: entra na rede externa `edge` e o Caddy a alcança em 
 
 ## Decisões e trade-offs
 
-- **Sem login** mantém o produto simples e o link é a credencial. Em troca, quem tem o link vê o resultado e o histórico do navegador guarda a URL. O painel oferece cópia, download em TXT e envio dos links por e-mail, mas não há recuperação automática se tudo for perdido.
-- **Spring Boot** foi escolhido por relevância profissional; o projeto evita recursos que não precisa (sem Security, sem SPA).
+- **Dois modos com participante sempre sem login:** o modo rápido preserva a experiência sem cadastro em que o link é a credencial, enquanto a conta opcional de organizador resolve perda de link e gestão de múltiplos eventos sem impor fricção aos convidados.
+- **Spring Boot + Spring Security enxuto:** escolhido por relevância profissional, evitando ainda assim SPA/complexidade desnecessária no frontend; o `spring-boot-starter-security` atua apenas sobre `/app/**`, `/login`, `/register`, `/logout`, CSRF e encoding de senha, mantendo rotas tokenizadas em `permitAll` com resposta `404`.
 - **Ciclo único** é fácil de explicar e garante que não há troca direta; o custo é uma busca mais restrita que uma permutação genérica.
 - **Restrições rígidas** em vez de pesos: casais nunca se tiram.
 - **E-mail na fase 2:** opcional por participante, enviado pela API do Brevo, com outbox, idempotência e retry. O link continua sendo a credencial; e-mail não é login.
@@ -158,7 +162,7 @@ O backlog de produto e as pendências operacionais ficam fora do repositório, p
 
 ## Testes
 
-A suíte cobre o solver (incluindo o caso de 16 participantes em dois grupos de 8), entidades/repositórios, serviços transacionais, CSRF, headers, 404, IDOR, XSS, fluxo de convite, sorteio/refazer/reabrir, página do participante, adaptador Brevo, outbox, retry/reenvio, e-mail no fluxo web, download/envio dos links do organizador e rate limiting.
+A suíte cobre o solver (incluindo o caso de 16 participantes em dois grupos de 8), entidades/repositórios (Flyway V1–V5 e `ddl-auto=validate`), serviços transacionais, Spring Security/CSRF, headers, 404 anti-IDOR, XSS, fluxo de convite, sorteio/refazer/reabrir (com e sem organizador participante), página do participante, adaptador Brevo, outbox, retry/reenvio, e-mail no fluxo web, download/envio dos links do organizador, rate limiting (incluindo login/auth), cadastro/verificação/reset/exclusão de conta, trava em 3 camadas de cota de e-mail, dashboard `/app`, arquivamento, vínculo de evento rápido e home em dois modos.
 
 ```bash
 ./mvnw test

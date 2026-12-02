@@ -67,7 +67,8 @@ chmod 600 .env
 | `APP_IMAGE` | sim | repositório da imagem no GHCR |
 | `APP_TAG` | sim | SHA do commit publicado pelo CI |
 | `EDGE_NETWORK` | sim | rede externa compartilhada (`edge`) |
-| `RATE_LIMIT_*` | não | limites por IP; padrões em [SECURITY.md](SECURITY.md) |
+| `RATE_LIMIT_*` | não | limites por IP (incluindo `RATE_LIMIT_AUTH_REGISTER`, `RATE_LIMIT_AUTH_VERIFY_RESEND`, `RATE_LIMIT_AUTH_PASSWORD_RESET`, `RATE_LIMIT_AUTH_LOGIN` e respectivas janelas `RATE_LIMIT_AUTH_*_WINDOW`); padrões em [SECURITY.md](SECURITY.md) |
+| `EMAIL_DAILY_LIMIT` / `EMAIL_EVENT_DAILY_LIMIT` / `EMAIL_AUTH_DAILY_LIMIT` | não | tetos diários internos em UTC para proteger a cota do Brevo (`250` global, `100` por evento e `50` para e-mails de autenticação) |
 | `EMAIL_ENABLED` e `BREVO_*` | não | envio transacional; veja [EMAIL.md](EMAIL.md) |
 
 > **Aspas em valores com espaço.** Os scripts carregam o `.env` com `source`. Use
@@ -189,6 +190,7 @@ APP_TAG=<sha-do-commit> bash scripts/deploy.sh
 
 Regras:
 
+- **Backup antes de migração nova:** se a atualização incluir novas migrações Flyway (por exemplo `V4`/`V5` da Fase 3), execute `bash scripts/backup-postgres.sh` antes de subir a nova versão.
 - Só faça deploy com a suíte verde.
 - Use o SHA do merge, não `latest`.
 - `up -d` recria apenas o que mudou; o volume do banco permanece.

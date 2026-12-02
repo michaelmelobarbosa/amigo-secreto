@@ -35,6 +35,8 @@ public class ExclusionGroupService {
 
     private static final String EVENT_NOT_FOUND = "Evento não encontrado.";
     private static final String GROUP_NOT_FOUND = "Grupo não encontrado.";
+    private static final String ARCHIVED_ERROR =
+            "Eventos arquivados não podem ser alterados. Desarquive primeiro.";
     private static final String TOO_FEW_MEMBERS =
             "Um grupo de exclusão precisa de pelo menos 2 participantes distintos.";
     private static final String FOREIGN_MEMBER =
@@ -60,6 +62,20 @@ public class ExclusionGroupService {
     @Transactional
     public ExclusionGroup create(Event event, String label, Set<UUID> memberIds) {
         Event locked = lockEvent(event);
+        return performCreate(locked, label, memberIds);
+    }
+
+    @Transactional
+    public ExclusionGroup createByOwner(
+            UUID eventId, UUID ownerId, String label, Set<UUID> memberIds) {
+        Event locked = lockOwnedEvent(eventId, ownerId);
+        return performCreate(locked, label, memberIds);
+    }
+
+    private ExclusionGroup performCreate(Event locked, String label, Set<UUID> memberIds) {
+        if (locked.isArchived()) {
+            throw new RuleViolationException(ARCHIVED_ERROR);
+        }
         if (!locked.isOpen()) {
             throw new RuleViolationException(
                     "Grupos de exclusão só podem ser criados antes do sorteio.");
@@ -90,6 +106,19 @@ public class ExclusionGroupService {
     @Transactional
     public void remove(Event event, UUID groupId) {
         Event locked = lockEvent(event);
+        performRemove(locked, groupId);
+    }
+
+    @Transactional
+    public void removeByOwner(UUID eventId, UUID ownerId, UUID groupId) {
+        Event locked = lockOwnedEvent(eventId, ownerId);
+        performRemove(locked, groupId);
+    }
+
+    private void performRemove(Event locked, UUID groupId) {
+        if (locked.isArchived()) {
+            throw new RuleViolationException(ARCHIVED_ERROR);
+        }
         if (!locked.isOpen()) {
             throw new RuleViolationException(
                     "Grupos de exclusão só podem ser removidos antes do sorteio.");
@@ -119,6 +148,11 @@ public class ExclusionGroupService {
 
     private Event lockEvent(Event event) {
         return eventRepository.findByIdForUpdate(event.getId())
+                .orElseThrow(() -> new NotFoundException(EVENT_NOT_FOUND));
+    }
+
+    private Event lockOwnedEvent(UUID eventId, UUID ownerId) {
+        return eventRepository.findByIdAndOwnerIdForUpdate(eventId, ownerId)
                 .orElseThrow(() -> new NotFoundException(EVENT_NOT_FOUND));
     }
 

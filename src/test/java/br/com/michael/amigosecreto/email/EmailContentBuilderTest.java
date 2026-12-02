@@ -85,6 +85,29 @@ class EmailContentBuilderTest {
         assertThat(content.html()).contains("&lt;script&gt;alert(&#39;pessoa&#39;)&lt;/script&gt;");
     }
 
+    @Test
+    void buildsVerificationAndResetEmailsWithEscapedNameAndAbsoluteLinks() {
+        EmailContent verify = builder.buildEmailVerification("<b>Maria</b>", "tok_verify_1");
+        assertThat(verify.subject()).isEqualTo("Confirme seu e-mail — Amigo Secreto");
+        assertThat(verify.tags()).containsExactly("amigo-secreto", "email-verify");
+        assertThat(verify.html())
+                .contains("&lt;b&gt;Maria&lt;/b&gt;")
+                .doesNotContain("<b>Maria</b>")
+                .contains("href=\"" + BASE_URL + "/verify-email?token=tok_verify_1\"");
+        assertThat(verify.text())
+                .contains("Acesse: " + BASE_URL + "/verify-email?token=tok_verify_1");
+
+        EmailContent reset = builder.buildPasswordReset("<b>Maria</b>", "tok_reset_1");
+        assertThat(reset.subject()).isEqualTo("Redefinir senha — Amigo Secreto");
+        assertThat(reset.tags()).containsExactly("amigo-secreto", "password-reset");
+        assertThat(reset.html())
+                .contains("&lt;b&gt;Maria&lt;/b&gt;")
+                .contains("30 minutos")
+                .contains("href=\"" + BASE_URL + "/reset-password?token=tok_reset_1\"");
+        assertThat(reset.text())
+                .contains("Acesse: " + BASE_URL + "/reset-password?token=tok_reset_1");
+    }
+
     private static Event event(String name) {
         return new Event(
                 name,

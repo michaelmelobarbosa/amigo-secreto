@@ -31,6 +31,14 @@ public class LinkBuilder {
         return baseUrl + "/join/" + event.getInviteCode();
     }
 
+    public String verifyEmail(String token) {
+        return baseUrl + "/verify-email?token=" + URLEncoder.encode(token, StandardCharsets.UTF_8);
+    }
+
+    public String resetPassword(String token) {
+        return baseUrl + "/reset-password?token=" + URLEncoder.encode(token, StandardCharsets.UTF_8);
+    }
+
     public String whatsapp(String message) {
         String encoded = URLEncoder.encode(message, StandardCharsets.UTF_8)
                 .replace("+", "%20");

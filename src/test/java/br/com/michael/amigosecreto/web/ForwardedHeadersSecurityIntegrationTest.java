@@ -195,7 +195,7 @@ class ForwardedHeadersSecurityIntegrationTest {
 
     private String fetchCsrf(HttpClient client) throws Exception {
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("http://localhost:" + port + "/"))
+                .uri(URI.create("http://localhost:" + port + "/events/new"))
                 .GET()
                 .build();
         HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());

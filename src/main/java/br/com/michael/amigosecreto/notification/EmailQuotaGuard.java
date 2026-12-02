@@ -25,6 +25,7 @@ public class EmailQuotaGuard {
 
     private LocalDate currentDay;
     private int directDailyCount;
+    private int authDailyCount;
     private final Map<UUID, Integer> directEventCounts = new HashMap<>();
 
     @Autowired
@@ -52,7 +53,7 @@ public class EmailQuotaGuard {
 
         long outboxTotal = notificationRepository.countByStatusAndSentAtGreaterThanEqual(
                 NotificationStatus.SENT, startOfDay);
-        if (outboxTotal + directDailyCount >= properties.dailyLimit()) {
+        if (outboxTotal + directDailyCount + authDailyCount >= properties.dailyLimit()) {
             return false;
         }
 
@@ -71,6 +72,21 @@ public class EmailQuotaGuard {
     }
 
     /**
+     * Verifica se o envio de autenticação (verificação de e-mail / reset) está
+     * dentro do sub-teto diário de autenticação e do teto global.
+     */
+    public synchronized boolean allowAuthSend() {
+        LocalDate today = rolloverIfNewDay();
+        if (authDailyCount >= properties.authDailyLimit()) {
+            return false;
+        }
+        Instant startOfDay = today.atStartOfDay(ZoneOffset.UTC).toInstant();
+        long outboxTotal = notificationRepository.countByStatusAndSentAtGreaterThanEqual(
+                NotificationStatus.SENT, startOfDay);
+        return outboxTotal + directDailyCount + authDailyCount < properties.dailyLimit();
+    }
+
+    /**
      * Registra um envio avulso aceito pelo provedor (fora do outbox).
      */
     public synchronized void recordDirectSend(UUID eventId) {
@@ -81,11 +97,20 @@ public class EmailQuotaGuard {
         }
     }
 
+    /**
+     * Registra um envio de autenticação aceito pelo provedor.
+     */
+    public synchronized void recordAuthSend() {
+        rolloverIfNewDay();
+        authDailyCount++;
+    }
+
     private LocalDate rolloverIfNewDay() {
         LocalDate today = LocalDate.now(clock);
         if (!today.equals(currentDay)) {
             currentDay = today;
             directDailyCount = 0;
+            authDailyCount = 0;
             directEventCounts.clear();
         }
         return today;

@@ -22,6 +22,12 @@ class LinkBuilderTest {
         assertEquals("http://localhost:8080/admin/adm_123", linkBuilder.admin(event));
         assertEquals("http://localhost:8080/p/p_789", linkBuilder.participant(participant));
         assertEquals("http://localhost:8080/join/inv_456", linkBuilder.join(event));
+        assertEquals(
+                "http://localhost:8080/verify-email?token=tok_abc",
+                linkBuilder.verifyEmail("tok_abc"));
+        assertEquals(
+                "http://localhost:8080/reset-password?token=tok_xyz",
+                linkBuilder.resetPassword("tok_xyz"));
     }
 
     @Test

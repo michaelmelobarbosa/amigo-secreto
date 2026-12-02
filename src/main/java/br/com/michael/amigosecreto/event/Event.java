@@ -1,5 +1,6 @@
 package br.com.michael.amigosecreto.event;
 
+import br.com.michael.amigosecreto.account.Account;
 import br.com.michael.amigosecreto.exclusion.ExclusionGroup;
 import br.com.michael.amigosecreto.participant.Participant;
 import jakarta.persistence.CascadeType;
@@ -7,9 +8,12 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
@@ -38,8 +42,15 @@ public class Event {
     @Column(name = "suggested_value", precision = 10, scale = 2)
     private BigDecimal suggestedValue;
 
-    @Column(name = "admin_token", nullable = false, unique = true, length = 64)
+    @Column(name = "admin_token", unique = true, length = 64)
     private String adminToken;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "owner_id")
+    private Account owner;
+
+    @Column(name = "archived_at")
+    private Instant archivedAt;
 
     @Column(name = "invite_code", nullable = false, unique = true, length = 64)
     private String inviteCode;
@@ -88,6 +99,21 @@ public class Event {
         this.createdAt = createdAt;
     }
 
+    /**
+     * Cria um evento vinculado a uma conta de organizador (sem {@code adminToken}).
+     */
+    public static Event managed(
+            Account owner,
+            String name,
+            LocalDate eventDate,
+            BigDecimal suggestedValue,
+            String inviteCode,
+            Instant createdAt) {
+        Event event = new Event(name, eventDate, suggestedValue, null, inviteCode, createdAt);
+        event.owner = Objects.requireNonNull(owner, "owner");
+        return event;
+    }
+
     @PrePersist
     void fillCreatedAtIfMissing() {
         if (createdAt == null) {
@@ -95,12 +121,40 @@ public class Event {
         }
     }
 
+    public boolean isManaged() {
+        return owner != null;
+    }
+
+    public boolean isArchived() {
+        return archivedAt != null;
+    }
+
     public boolean isOpen() {
         return status == EventStatus.OPEN;
     }
 
     public boolean canJoin() {
-        return isOpen() && registrationOpen;
+        return isOpen() && registrationOpen && !isArchived();
+    }
+
+    public void archive(Instant at) {
+        this.archivedAt = Objects.requireNonNull(at, "at");
+        this.registrationOpen = false;
+    }
+
+    public void unarchive() {
+        this.archivedAt = null;
+    }
+
+    public void claimBy(Account account) {
+        this.owner = Objects.requireNonNull(account, "account");
+        this.adminToken = null;
+    }
+
+    public void updateDetails(String name, LocalDate eventDate, BigDecimal suggestedValue) {
+        this.name = name;
+        this.eventDate = eventDate;
+        this.suggestedValue = suggestedValue;
     }
 
     public void markDrawn(Instant at) {
@@ -150,6 +204,14 @@ public class Event {
 
     public String getAdminToken() {
         return adminToken;
+    }
+
+    public Account getOwner() {
+        return owner;
+    }
+
+    public Instant getArchivedAt() {
+        return archivedAt;
     }
 
     public String getInviteCode() {

@@ -40,6 +40,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public class DrawService {
 
     private static final String EVENT_NOT_FOUND = "Evento não encontrado.";
+    private static final String ARCHIVED_ERROR =
+            "Eventos arquivados não podem ser alterados. Desarquive primeiro.";
 
     private final CycleDrawSolver solver;
     private final EventRepository eventRepository;
@@ -69,12 +71,12 @@ public class DrawService {
      */
     @Transactional
     public void drawByAdminToken(String adminToken) {
-        Event event = lockByAdminToken(adminToken);
-        if (!event.isOpen()) {
-            throw new RuleViolationException(
-                    "O sorteio já foi realizado. Use refazer ou reabrir.");
-        }
-        drawAndPersist(event);
+        performDraw(lockByAdminToken(adminToken));
+    }
+
+    @Transactional
+    public void drawByOwner(UUID eventId, UUID ownerId) {
+        performDraw(lockByOwner(eventId, ownerId));
     }
 
     /**
@@ -84,7 +86,29 @@ public class DrawService {
      */
     @Transactional
     public void redrawByAdminToken(String adminToken) {
-        Event event = lockByAdminToken(adminToken);
+        performRedraw(lockByAdminToken(adminToken));
+    }
+
+    @Transactional
+    public void redrawByOwner(UUID eventId, UUID ownerId) {
+        performRedraw(lockByOwner(eventId, ownerId));
+    }
+
+    private void performDraw(Event event) {
+        if (event.isArchived()) {
+            throw new RuleViolationException(ARCHIVED_ERROR);
+        }
+        if (!event.isOpen()) {
+            throw new RuleViolationException(
+                    "O sorteio já foi realizado. Use refazer ou reabrir.");
+        }
+        drawAndPersist(event);
+    }
+
+    private void performRedraw(Event event) {
+        if (event.isArchived()) {
+            throw new RuleViolationException(ARCHIVED_ERROR);
+        }
         if (event.getStatus() != EventStatus.DRAWN) {
             throw new RuleViolationException("O sorteio ainda não foi realizado.");
         }
@@ -165,6 +189,11 @@ public class DrawService {
 
     private Event lockByAdminToken(String adminToken) {
         return eventRepository.findByAdminTokenForUpdate(adminToken)
+                .orElseThrow(() -> new NotFoundException(EVENT_NOT_FOUND));
+    }
+
+    private Event lockByOwner(UUID eventId, UUID ownerId) {
+        return eventRepository.findByIdAndOwnerIdForUpdate(eventId, ownerId)
                 .orElseThrow(() -> new NotFoundException(EVENT_NOT_FOUND));
     }
 }

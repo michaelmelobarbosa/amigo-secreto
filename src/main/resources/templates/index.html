@@ -1,117 +1,109 @@
 <!DOCTYPE html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/common :: head('Criar evento')}"></head>
+<head th:replace="~{fragments/common :: head('Organize seu amigo secreto')}"></head>
 <body>
 <header th:replace="~{fragments/common :: nav('')}"></header>
 
 <main class="container content" id="conteudo">
     <div class="alert alert-success" role="status" th:if="${message}" th:text="${message}"></div>
+    <div class="alert alert-success" role="status" th:if="${loggedOut}">
+        Sessão encerrada com segurança.
+    </div>
 
-    <div class="hero-split">
-        <section class="hero-pitch" aria-labelledby="hero-heading">
+    <section class="home-hero-grid" aria-labelledby="hero-heading">
+        <div class="home-intro">
             <span class="eyebrow-pill">
                 <span th:replace="~{fragments/icons :: iconSparkles}"></span>
-                <span>Sem cadastro · Privado · Gratuito</span>
+                <span>Participantes 100% sem login · Privado · Gratuito</span>
             </span>
-            <h1 id="hero-heading">Organize seu amigo secreto sem complicação.</h1>
+            <h1 id="hero-heading">Organize seu amigo secreto do jeito que preferir.</h1>
             <p class="hero-lead">
-                Crie o grupo em segundos, compartilhe o convite no WhatsApp e realize o sorteio em ciclo único — sem precisar de senha e sem ninguém ver quem tirou quem.
+                Escolha entre criar um grupo avulso em segundos ou gerenciar vários eventos em um painel único. Nos dois modos, os participantes entram pelo convite e veem o resultado sem precisar de senha.
             </p>
+        </div>
 
-            <div class="feature-bento-list">
-                <article class="feature-tile">
-                    <div class="feature-icon" aria-hidden="true">
-                        <span th:replace="~{fragments/icons :: iconShield}"></span>
-                    </div>
-                    <div>
-                        <h2>Links exclusivos em vez de login</h2>
-                        <p class="muted">Você recebe um link para gerenciar o painel e cada participante recebe o próprio link individual.</p>
-                    </div>
-                </article>
+        <figure class="home-hero-visual">
+            <img th:src="@{/images/hero-gift-exchange.jpg}"
+                 alt="Ilustração em estilo 3D de amigos trocando um presente embrulhado com laço dourado"
+                 width="960" height="600" decoding="async">
+        </figure>
+    </section>
 
-                <article class="feature-tile">
-                    <div class="feature-icon feature-icon-accent" aria-hidden="true">
-                        <span th:replace="~{fragments/icons :: iconUsers}"></span>
-                    </div>
-                    <div>
-                        <h2>Restrições inteligentes de grupo</h2>
-                        <p class="muted">Evite que casais, familiares ou pessoas do mesmo time tirem umas às outras, sempre sem trocas diretas.</p>
-                    </div>
-                </article>
-
-                <article class="feature-tile">
-                    <div class="feature-icon" aria-hidden="true">
-                        <span th:replace="~{fragments/icons :: iconMail}"></span>
-                    </div>
-                    <div>
-                        <h2>WhatsApp manual ou e-mail automático</h2>
-                        <p class="muted">Envie os links em um toque pelo WhatsApp ou deixe que os participantes informem e-mail para entrega automática.</p>
-                    </div>
-                </article>
-            </div>
-        </section>
-
-        <section class="card hero-form-card" aria-labelledby="form-heading">
-            <div class="card-header-stack">
-                <p class="eyebrow">Novo grupo</p>
-                <h2 id="form-heading">Criar amigo secreto</h2>
-                <p class="muted">Você já entra automaticamente na lista como participante.</p>
-            </div>
-
-            <div class="alert alert-error" role="alert" data-validation-summary
-                 th:if="${#fields.hasErrors('form.*')}">
-                <strong>Confira os campos destacados abaixo</strong> antes de criar o evento.
-            </div>
-
-            <form th:action="@{/events}" th:object="${form}" method="post" novalidate>
-                <div th:replace="~{fragments/common :: csrf}"></div>
-
-                <div class="field">
-                    <label for="name">Nome do evento</label>
-                    <input type="text" id="name" th:field="*{name}" maxlength="80"
-                           placeholder="Ex.: Confraternização do Time"
-                           autocomplete="off" required
-                           th:attr="aria-invalid=${#fields.hasErrors('name') ? 'true' : null},aria-describedby=${#fields.hasErrors('name') ? 'event-name-error' : null}">
-                    <p class="field-error" id="event-name-error"
-                       th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p>
+    <section class="mode-compare-grid" aria-label="Escolha o modo de organização">
+        <article class="card mode-card">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">Modo 1</p>
+                    <h2>Amigo Secreto Rápido</h2>
                 </div>
+                <span class="badge badge-success">Sem login</span>
+            </div>
+            <p class="muted">Ideal para um grupo avulso de família ou amigos: crie agora mesmo e gerencie por um link secreto exclusivo.</p>
+            <ul class="mode-benefits">
+                <li>Pronto em segundos, sem cadastro nem senha</li>
+                <li>Você entra automaticamente no sorteio</li>
+                <li>Link exclusivo do painel para copiar, baixar em TXT ou enviar por e&#8209;mail</li>
+            </ul>
+            <div class="mode-card-actions">
+                <a class="button button-lg button-block" th:href="@{/events/new}">Criar evento rápido</a>
+            </div>
+        </article>
 
-                <div class="field-grid-2">
-                    <div class="field">
-                        <label for="eventDate">Data do evento <span class="optional-tag">opcional</span></label>
-                        <input type="date" id="eventDate" th:field="*{eventDate}"
-                               th:attr="aria-invalid=${#fields.hasErrors('eventDate') ? 'true' : null},aria-describedby=${#fields.hasErrors('eventDate') ? 'event-date-error' : null}">
-                        <p class="field-error" id="event-date-error"
-                           th:if="${#fields.hasErrors('eventDate')}" th:errors="*{eventDate}"></p>
-                    </div>
-
-                    <div class="field">
-                        <label for="suggestedValue">Valor sugerido <span class="optional-tag">opcional</span></label>
-                        <div class="input-prefix-wrap">
-                            <span class="input-prefix" aria-hidden="true">R$</span>
-                            <input type="number" id="suggestedValue" th:field="*{suggestedValue}"
-                                   min="0" step="0.01" inputmode="decimal" placeholder="50,00"
-                                   th:attr="aria-invalid=${#fields.hasErrors('suggestedValue') ? 'true' : null},aria-describedby=${#fields.hasErrors('suggestedValue') ? 'event-value-error' : null}">
-                        </div>
-                        <p class="field-error" id="event-value-error"
-                           th:if="${#fields.hasErrors('suggestedValue')}" th:errors="*{suggestedValue}"></p>
-                    </div>
+        <article class="card mode-card mode-card-organizer">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">Modo 2</p>
+                    <h2>Conta de Organizador</h2>
                 </div>
+                <span class="badge badge-neutral">Vários eventos e mais controle</span>
+            </div>
+            <p class="muted">Para quem organiza grupos na família e no trabalho e quer guardar tudo em um painel único, sem risco de perder links.</p>
+            <ul class="mode-benefits">
+                <li>Dashboard com eventos ativos, arquivados e contagem de visualizações</li>
+                <li>Edite nome, data e valor sugerido ou participe apenas como gestor</li>
+                <li>Vincule eventos criados antes no modo rápido à sua conta</li>
+            </ul>
+            <div class="mode-card-actions" th:if="${currentAccount == null}">
+                <a class="button button-lg" th:href="@{/register}">Criar conta</a>
+                <a class="button secondary button-lg" th:href="@{/login}">Entrar</a>
+            </div>
+            <div class="mode-card-actions" th:if="${currentAccount != null}">
+                <a class="button button-lg button-block" th:href="@{/app}">Ir para Meus Eventos</a>
+            </div>
+        </article>
+    </section>
 
-                <div class="field">
-                    <label for="organizerName">Seu nome (organizador)</label>
-                    <input type="text" id="organizerName" th:field="*{organizerName}" maxlength="80"
-                           placeholder="Como o grupo conhece você" autocomplete="name" required
-                           th:attr="aria-invalid=${#fields.hasErrors('organizerName') ? 'true' : null},aria-describedby=${#fields.hasErrors('organizerName') ? 'organizer-name-error' : null}">
-                    <p class="field-error" id="organizer-name-error"
-                       th:if="${#fields.hasErrors('organizerName')}" th:errors="*{organizerName}"></p>
-                </div>
+    <section class="home-features-grid" aria-label="Recursos incluídos nos dois modos">
+        <article class="feature-tile">
+            <div class="feature-icon" aria-hidden="true">
+                <span th:replace="~{fragments/icons :: iconShield}"></span>
+            </div>
+            <div>
+                <h2>Sigilo garantido por link individual</h2>
+                <p class="muted">Cada pessoa acessa somente o próprio par sorteado e a lista de desejos de quem tirou.</p>
+            </div>
+        </article>
 
-                <button class="button button-lg button-block" type="submit">Criar evento</button>
-                <p class="form-footnote muted">Na próxima tela você poderá copiar, baixar ou enviar seus links por e&#8209;mail.</p>
-            </form>
-        </section>
-    </div>
+        <article class="feature-tile">
+            <div class="feature-icon feature-icon-accent" aria-hidden="true">
+                <span th:replace="~{fragments/icons :: iconUsers}"></span>
+            </div>
+            <div>
+                <h2>Restrições inteligentes de grupo</h2>
+                <p class="muted">Evite que casais, familiares ou pessoas do mesmo time tirem umas às outras, em ciclo único.</p>
+            </div>
+        </article>
+
+        <article class="feature-tile">
+            <div class="feature-icon" aria-hidden="true">
+                <span th:replace="~{fragments/icons :: iconMail}"></span>
+            </div>
+            <div>
+                <h2>WhatsApp manual ou e-mail automático</h2>
+                <p class="muted">Compartilhe os links em um toque pelo WhatsApp ou avise por e&#8209;mail após o sorteio.</p>
+            </div>
+        </article>
+    </section>
 </main>
 
 <footer th:replace="~{fragments/common :: footer}"></footer>

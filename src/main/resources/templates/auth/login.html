@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/common :: head('Entrar')}"></head>
+<body>
+<header th:replace="~{fragments/common :: nav('')}"></header>
+
+<main class="container content" id="conteudo">
+    <section class="notice ticket-card" aria-labelledby="login-heading">
+        <div class="ticket-header">
+            <span class="eyebrow-pill">
+                <span th:replace="~{fragments/icons :: iconLock}"></span>
+                <span>Conta do Organizador</span>
+            </span>
+            <h1 id="login-heading">Entrar no painel</h1>
+            <p class="muted">Acesse seus amigos secretos com e-mail e senha.</p>
+        </div>
+
+        <div class="alert alert-success" role="status" th:if="${registered}">
+            Cadastro recebido. Se o e-mail ainda não estiver confirmado, enviaremos um link de ativação válido por 24 horas.
+        </div>
+        <div class="alert alert-success" role="status" th:if="${resent}">
+            Se o e-mail estiver pendente de confirmação e dentro do limite de envios, reenviamos o link de ativação.
+        </div>
+        <div class="alert alert-success" role="status" th:if="${reset}">
+            Senha redefinida com sucesso. Você já pode entrar com a nova senha.
+        </div>
+        <div class="alert alert-success" role="status" th:if="${loggedOut}">
+            Sessão encerrada com segurança.
+        </div>
+        <div class="alert alert-success" role="status" th:if="${deleted}">
+            Sua conta e os eventos vinculados foram excluídos.
+        </div>
+        <div class="alert alert-error" role="alert" th:if="${loginError}">
+            E-mail ou senha inválidos.
+        </div>
+        <div class="alert alert-error" role="alert" th:if="${unverified}">
+            Confirme seu e-mail antes de entrar. Verifique sua caixa de entrada ou solicite um novo link abaixo.
+        </div>
+
+        <form th:action="@{/login}" method="post" novalidate>
+            <div th:replace="~{fragments/common :: csrf}"></div>
+
+            <div class="field">
+                <label for="login-email">E-mail</label>
+                <input id="login-email" name="email" type="email" maxlength="254"
+                       placeholder="voce@exemplo.com" required autocomplete="email">
+            </div>
+
+            <div class="field">
+                <label for="login-password">Senha</label>
+                <input id="login-password" name="password" type="password" maxlength="128"
+                       placeholder="Sua senha" required autocomplete="current-password">
+            </div>
+
+            <button class="button button-lg button-block" type="submit">Entrar</button>
+            <p class="form-footnote muted">
+                <a th:href="@{/forgot-password}">Esqueci minha senha</a>
+                ·
+                <a th:href="@{/register}">Criar conta</a>
+            </p>
+        </form>
+
+        <div class="auth-divider" th:if="${unverified}">
+            <h2>Reenviar confirmação de e-mail</h2>
+            <form th:action="@{/verify-email/resend}" th:object="${resendForm}" method="post" novalidate>
+                <div th:replace="~{fragments/common :: csrf}"></div>
+                <div class="field">
+                    <label for="resend-email">E-mail cadastrado</label>
+                    <input id="resend-email" type="email" th:field="*{email}" maxlength="254"
+                           placeholder="voce@exemplo.com" required autocomplete="email"
+                           th:attr="aria-invalid=${#fields.hasErrors('email') ? 'true' : null},aria-describedby=${#fields.hasErrors('email') ? 'resend-email-error' : null}">
+                    <p class="field-error" id="resend-email-error"
+                       th:if="${#fields.hasErrors('email')}" th:errors="*{email}">Erro no e-mail</p>
+                </div>
+                <button class="button secondary button-block" type="submit">Reenviar e-mail de confirmação</button>
+            </form>
+        </div>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/common :: footer}"></footer>
+<div th:replace="~{fragments/common :: scripts}"></div>
+</body>
+</html>
