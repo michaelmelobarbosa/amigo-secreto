@@ -196,6 +196,28 @@ Regras:
 - `up -d` recria apenas o que mudou; o volume do banco permanece.
 - Se o grupo `docker` não valer na sessão, use `sg docker -c '...'` ou reabra a sessão.
 - O Caddy de borda não reinicia neste deploy.
+- O `deploy.sh` roda o smoke de renderização no fim quando existe `.smoke-urls` (ver abaixo). Healthy não significa página inteira.
+
+## Verificação de renderização (smoke)
+
+`HTTP 200` **não** prova página inteira: em 2026-12-04 as páginas `/p/{token}` e `/admin/{token}` responderam 200 com o HTML cortado, o container seguiu `healthy` e o Caddy só registrou um `warn` (`aborting with incomplete response`). O defeito vinha de o token CSRF alocar a sessão **depois** de o Tomcat commitar o buffer de 8 KB.
+
+```bash
+cd /opt/amigo-secreto
+bash scripts/smoke-render.sh          # lê .smoke-urls; 0 = tudo renderizou
+```
+
+- **Sem cookie por construção:** cada URL é buscada com jar vazio, como visitante de primeira viagem. Com cookie de sessão o defeito fica invisível — por isso ele "funcionava" no navegador de quem já tinha aberto o site antes.
+- Critérios de falha: status ≠ 200, corpo sem `</html>` (truncado), corpo menor que `SMOKE_MIN_BYTES` (padrão 8000) ou ausência do marcador opcional.
+- `.smoke-urls` (600, fora do git) tem uma URL por linha, com marcador opcional depois de `|`:
+  ```
+  https://amigo-secreto.barbosalabs.dev/p/p_xxx|Salvar lista
+  https://amigo-secreto.barbosalabs.dev/admin/adm_xxx|Painel do organizador
+  ```
+  As URLs apontam para o evento **canário** (`Canário (monitoramento)` no painel) — recriá-lo invalida o arquivo.
+- **Rotina automática:** `amigo-smoke.timer` (`systemctl --user`, a cada 30 min, `Persistent=true`) roda `--quiet --alert`; falha vira mensagem no Telegram (`ALERT_TELEGRAM_CHAT` em `.smoke.env`; token lido de `~/.hermes/.env`) e o aviso se repete a cada 6 h enquanto durar, com uma mensagem de normalização quando volta.
+- Diagnóstico: `systemctl --user status amigo-smoke.service`, `journalctl --user -u amigo-smoke -n 30`, e `docker logs --since 30m edge-caddy-1 | grep 'incomplete response'`.
+
 
 ## Rollback
 

@@ -43,3 +43,8 @@ docker-compose.override.yml
 local/
 offsite-staging/
 backups/
+
+# smoke de renderização (tokens e destino de alerta são locais)
+.smoke-urls
+.smoke.env
+.smoke-state

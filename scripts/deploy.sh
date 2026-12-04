@@ -94,6 +94,14 @@ for _ in $(seq 1 60); do
     if [[ "$status" == "healthy" ]]; then
         echo "App saudável."
         "${compose[@]}" ps
+        if [[ -f .smoke-urls ]]; then
+            echo
+            echo "Verificando a renderização das páginas públicas..."
+            if ! bash scripts/smoke-render.sh; then
+                echo "ERRO: app healthy, mas alguma página não renderiza por inteiro (ver acima)." >&2
+                exit 1
+            fi
+        fi
         echo
         echo "Pronto: https://${DOMAIN}"
         echo "Logs:   ${compose[*]} logs -f app"
