@@ -1,6 +1,7 @@
 package br.com.michael.amigosecreto.invite;
 
 import br.com.michael.amigosecreto.common.RuleViolationException;
+import br.com.michael.amigosecreto.common.security.CsrfTokens;
 import br.com.michael.amigosecreto.event.Event;
 import br.com.michael.amigosecreto.event.EventService;
 import br.com.michael.amigosecreto.invite.dto.JoinForm;
@@ -8,6 +9,7 @@ import br.com.michael.amigosecreto.participant.Participant;
 import br.com.michael.amigosecreto.participant.ParticipantService;
 import jakarta.validation.Valid;
 import org.springframework.beans.propertyeditors.StringTrimmerEditor;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -37,7 +39,7 @@ public class JoinController {
     }
 
     @GetMapping("/join/{inviteCode}")
-    public String form(@PathVariable String inviteCode, Model model) {
+    public String form(@PathVariable String inviteCode, CsrfToken csrfToken, Model model) {
         Event event = eventService.byInviteCode(inviteCode);
         model.addAttribute("inviteCode", inviteCode);
         addEventDetails(event, model);
@@ -47,6 +49,9 @@ public class JoinController {
         if (!model.containsAttribute("form")) {
             model.addAttribute("form", new JoinForm("", "", ""));
         }
+        // Token inválido (ou inscrição fechada) não aloca sessão: materializa o CSRF
+        // só na página com formulário, antes de a view começar a ser escrita.
+        CsrfTokens.materializeBeforeRender(csrfToken);
         return "join/form";
     }
 

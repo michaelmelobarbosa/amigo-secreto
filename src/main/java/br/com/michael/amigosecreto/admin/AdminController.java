@@ -4,6 +4,7 @@ import br.com.michael.amigosecreto.admin.dto.AddParticipantForm;
 import br.com.michael.amigosecreto.admin.dto.ExclusionGroupForm;
 import br.com.michael.amigosecreto.admin.dto.SendLinksForm;
 import br.com.michael.amigosecreto.common.RuleViolationException;
+import br.com.michael.amigosecreto.common.security.CsrfTokens;
 import br.com.michael.amigosecreto.draw.DrawImpossibleException;
 import br.com.michael.amigosecreto.draw.DrawService;
 import br.com.michael.amigosecreto.event.Event;
@@ -21,6 +22,7 @@ import org.springframework.beans.propertyeditors.StringTrimmerEditor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -71,8 +73,12 @@ public class AdminController {
     }
 
     @GetMapping("/admin/{adminToken}")
-    public String dashboard(@PathVariable String adminToken, Model model) {
-        return renderDashboard(adminToken, model);
+    public String dashboard(@PathVariable String adminToken, CsrfToken csrfToken, Model model) {
+        // Token inválido responde 404 sem alocar sessão; o CSRF só é materializado
+        // depois da validação e antes de a view começar a ser escrita.
+        Event event = eventService.byAdminToken(adminToken);
+        CsrfTokens.materializeBeforeRender(csrfToken);
+        return renderDashboard(event, adminToken, model);
     }
 
     /** Download dos três links do organizador; o token já é a credencial. */
@@ -297,6 +303,10 @@ public class AdminController {
 
     private String renderDashboard(String adminToken, Model model) {
         Event event = eventService.byAdminToken(adminToken);
+        return renderDashboard(event, adminToken, model);
+    }
+
+    private String renderDashboard(Event event, String adminToken, Model model) {
         return dashboardAssembler.populateAndRender(event, "/admin/" + adminToken, false, model);
     }
 

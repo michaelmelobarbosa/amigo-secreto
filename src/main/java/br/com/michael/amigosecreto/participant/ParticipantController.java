@@ -1,6 +1,7 @@
 package br.com.michael.amigosecreto.participant;
 
 import br.com.michael.amigosecreto.common.LinkBuilder;
+import br.com.michael.amigosecreto.common.security.CsrfTokens;
 import br.com.michael.amigosecreto.event.Event;
 import br.com.michael.amigosecreto.event.EventStatus;
 import br.com.michael.amigosecreto.invite.InviteService;
@@ -12,6 +13,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -57,8 +59,15 @@ public class ParticipantController {
     }
 
     @GetMapping("/p/{accessToken}")
-    public String view(@PathVariable String accessToken, HttpServletRequest request, Model model) {
+    public String view(
+            @PathVariable String accessToken,
+            HttpServletRequest request,
+            CsrfToken csrfToken,
+            Model model) {
+        // Token inválido responde 404 sem alocar sessão; o CSRF só é materializado
+        // depois da validação e antes de a view começar a ser escrita.
         Participant participant = participantService.byAccessToken(accessToken);
+        CsrfTokens.materializeBeforeRender(csrfToken);
         model.addAttribute("accessToken", accessToken);
         ParticipantPageView page = pageFor(participant, !isPreviewBot(request));
         model.addAttribute("page", page);
